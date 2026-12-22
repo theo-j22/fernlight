@@ -1,0 +1,25 @@
+<UserControl
+    x:Class="Fernlight.App.Controls.Strip"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Spacing="8" Margin="0,0,0,24">
+        <Grid ColumnSpacing="8" Margin="36,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="Heading" VerticalAlignment="Center" Style="{StaticResource SectionTitle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+            <Button Grid.Column="1" AutomationProperties.Name="Scroll left" Click="Left_Click">
+                <FontIcon FontSize="12" Glyph="&#xE76B;" />
+            </Button>
+            <Button Grid.Column="2" AutomationProperties.Name="Scroll right" Click="Right_Click">
+                <FontIcon FontSize="12" Glyph="&#xE76C;" />
+            </Button>
+        </Grid>
+        <!-- The wheel is left to the page, so scrolling down does not get stuck on a row. -->
+        <ScrollView x:Name="Scroller" ContentOrientation="Horizontal" IgnoredInputKinds="MouseWheel" VerticalScrollMode="Disabled" HorizontalScrollBarVisibility="Hidden">
+            <StackPanel x:Name="Cards" Margin="30,0" Orientation="Horizontal" Spacing="4" />
+        </ScrollView>
+    </StackPanel>
+</UserControl>

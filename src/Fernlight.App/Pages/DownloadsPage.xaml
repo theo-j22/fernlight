@@ -1,0 +1,22 @@
+<Page
+    x:Class="Fernlight.App.Pages.DownloadsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer>
+        <Grid>
+            <!-- Lines stay readable, and start where the other pages do. -->
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition MaxWidth="1100" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Padding="{StaticResource PagePadding}" Spacing="16">
+                <TextBlock Style="{StaticResource PageTitle}" Text="Downloads" />
+                <TextBlock x:Name="Space" Style="{StaticResource Quiet}" TextWrapping="Wrap" />
+                <TextBlock x:Name="Empty" Text="Nothing saved yet. Open a film or series and choose Save offline. Saved videos play here without internet." TextWrapping="Wrap" />
+                <TextBlock x:Name="ActiveTitle" Style="{StaticResource SectionTitle}" Text="In progress" />
+                <StackPanel x:Name="Active" Spacing="8" />
+                <TextBlock x:Name="ReadyTitle" Style="{StaticResource SectionTitle}" Text="Ready to watch" />
+                <StackPanel x:Name="Ready" Spacing="8" />
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>

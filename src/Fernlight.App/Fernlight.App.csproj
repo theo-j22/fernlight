@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>Fernlight.App</RootNamespace>
+    <AssemblyName>Fernlight</AssemblyName>
+    <Platforms>x64;ARM64</Platforms>
+    <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
+    <RuntimeIdentifier Condition="'$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(Platform)' != 'ARM64'">win-x64</RuntimeIdentifier>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <UseWinUI>true</UseWinUI>
+    <!-- Unpackaged and self-contained: the output folder runs without an installer or a separate runtime. -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <!-- "dotnet publish" compiles straight to native code. An ordinary build stays quick and easy to debug. -->
+    <PublishAot>true</PublishAot>
+    <!-- Without this, publishing leaves out the compiled XAML. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/Fernlight.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <PackageReference Include="LibVLCSharp" Version="3.10.2" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+    <ProjectReference Include="../Fernlight.Core/Fernlight.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Update="Assets/Fernlight.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Not part of the source. See "mpv" in the README. -->
+    <Content Include="../../native/mpv/$(Platform)/libmpv-2.dll" Link="mpv/libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../native/mpv/$(Platform)/libmpv-2.dll')" />
+  </ItemGroup>
+</Project>

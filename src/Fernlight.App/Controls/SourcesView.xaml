@@ -1,0 +1,58 @@
+<UserControl
+    x:Class="Fernlight.App.Controls.SourcesView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Fernlight.App.Controls"
+    xmlns:s="using:Fernlight.App.Services">
+    <Grid Width="640" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="Subheading" Style="{StaticResource Quiet}" />
+        <StackPanel Grid.Row="1" Spacing="8">
+            <ProgressBar x:Name="Busy" IsIndeterminate="True" Visibility="Collapsed" />
+            <TextBlock x:Name="Auto" TextWrapping="Wrap" />
+            <TextBlock x:Name="Status" TextWrapping="Wrap" />
+        </StackPanel>
+        <c:WrapPanel x:Name="Filters" Grid.Row="2" Visibility="Collapsed" />
+        <ScrollViewer x:Name="Results" Grid.Row="3" MinHeight="260" MaxHeight="480" Margin="0,0,-16,0" Padding="0,0,16,0">
+            <StackPanel>
+                <TextBlock x:Name="NoneLeft" Style="{StaticResource Quiet}" Text="No source has all of these tags." Visibility="Collapsed" />
+                <ItemsControl ItemsSource="{x:Bind Sources}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="c:SourceRow">
+                            <Grid Margin="0,0,0,6" ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button Padding="16,12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{x:Bind Name}" Click="Source_Click" IsEnabled="{x:Bind CanOpen}" Tag="{x:Bind}">
+                                    <Grid ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <SymbolIcon Symbol="{x:Bind Icon}" />
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Title}" />
+                                            <TextBlock MaxLines="4" Style="{StaticResource Quiet}" Text="{x:Bind Source.Description}" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                                            <TextBlock Style="{StaticResource Quiet}" Text="{x:Bind Facts}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            <TextBlock Style="{StaticResource Quiet}" Text="{x:Bind Note}" TextWrapping="Wrap" Visibility="{x:Bind s:Ui.WhenText(Note)}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Button>
+                                <Button Grid.Column="1" VerticalAlignment="Stretch" AutomationProperties.Name="Save offline" Click="Save_Click" Tag="{x:Bind}" ToolTipService.ToolTip="Save offline" Visibility="{x:Bind s:Ui.When(CanSave)}">
+                                    <SymbolIcon Symbol="Download" />
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <c:Skeleton x:Name="Waiting" Kind="List" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

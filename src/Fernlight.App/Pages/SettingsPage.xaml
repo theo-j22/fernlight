@@ -1,0 +1,135 @@
+<Page
+    x:Class="Fernlight.App.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Fernlight.App.Controls"
+    xmlns:core="using:Fernlight.Core"
+    xmlns:p="using:Fernlight.App.Pages"
+    xmlns:s="using:Fernlight.App.Services">
+    <ScrollViewer>
+        <Grid>
+            <!-- Lines stay readable, and start where the other pages do. -->
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition MaxWidth="900" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Padding="{StaticResource PagePadding}" Spacing="16">
+                <TextBlock Style="{StaticResource PageTitle}" Text="Settings" />
+                <ComboBox x:Name="Theme" Header="Theme" MinWidth="200">
+                    <x:String>System</x:String>
+                    <x:String>Light</x:String>
+                    <x:String>Dark</x:String>
+                    <x:String>Black</x:String>
+                </ComboBox>
+
+                <ComboBox x:Name="AccentColor" Header="Accent colour (from the next start on)" MinWidth="200" />
+                <ToggleSwitch x:Name="CloseToTray" Header="Keep running next to the clock when the window is closed" />
+
+                <TextBlock Style="{StaticResource SectionTitle}" Text="Posters and Home" />
+                <Slider x:Name="PosterSize" Header="Poster size" Width="320" HorizontalAlignment="Left" Minimum="70" Maximum="150" StepFrequency="10" />
+                <Slider x:Name="PosterCorner" Header="Rounded poster corners" Width="320" HorizontalAlignment="Left" Minimum="0" Maximum="24" StepFrequency="2" />
+                <ToggleSwitch x:Name="PosterText" Header="Titles below posters" />
+                <ToggleSwitch x:Name="ShowSlides" Header="Slideshow at the top of Home" />
+                <ToggleSwitch x:Name="ShowContinue" Header="Continue watching on Home" />
+                <ToggleSwitch x:Name="ShowNext" Header="Next episodes in Continue watching" />
+                <ToggleSwitch x:Name="ServerRows" Header="New titles on your media servers" />
+                <ComboBox x:Name="ContinueClick" Header="A click in Continue watching" MinWidth="200">
+                    <x:String>Shows the details</x:String>
+                    <x:String>Chooses a source</x:String>
+                </ComboBox>
+                <Expander HorizontalAlignment="Left" Header="Rows on Home" Width="560" HorizontalContentAlignment="Stretch">
+                    <StackPanel Spacing="8">
+                        <TextBlock x:Name="NoRows" Style="{StaticResource Quiet}" Text="There are no catalogues yet. Install an add-on first." TextWrapping="Wrap" />
+                        <StackPanel x:Name="HomeRows" Spacing="8" />
+                    </StackPanel>
+                </Expander>
+                <ToggleSwitch x:Name="HideUnwatched" Header="Blur pictures of episodes you have not watched" />
+                <ToggleSwitch x:Name="KeepSearches" Header="Suggest recent searches" />
+                <Button x:Name="ForgetSearches" Click="ForgetSearches_Click" Content="Clear recent searches" />
+
+                <TextBlock Style="{StaticResource SectionTitle}" Text="Playback" />
+                <ComboBox x:Name="Engine" Header="Video player" MinWidth="200">
+                    <x:String>VLC</x:String>
+                    <x:String>mpv</x:String>
+                </ComboBox>
+                <StackPanel x:Name="MpvMissing" Spacing="8">
+                    <TextBlock Style="{StaticResource Quiet}" Text="mpv needs its library, libmpv-2.dll, which is not on this PC yet. Until then videos play with VLC." TextWrapping="Wrap" />
+                    <Button Click="ChooseMpv_Click" Content="Choose libmpv-2.dll" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource Quiet}" Text="Used from the next video on. Only mpv shows how much of a video is downloaded. Casting to a Chromecast always uses VLC." TextWrapping="Wrap" />
+                <ToggleSwitch x:Name="Hardware" Header="Hardware decoding" />
+                <ComboBox x:Name="Upscaling" Header="Sharper small videos (mpv only)" MinWidth="200">
+                    <x:String>Off</x:String>
+                    <x:String>NVIDIA RTX</x:String>
+                    <x:String>Intel</x:String>
+                </ComboBox>
+                <TextBlock Style="{StaticResource Quiet}" Text="Lets the graphics card enlarge videos that are smaller than the window. It also has to be turned on in the driver's own app, and uses more power." TextWrapping="Wrap" />
+                <ToggleSwitch x:Name="Stereo" Header="Mix surround sound down to stereo (mpv only)" />
+                <ToggleSwitch x:Name="PauseInfo" Header="Show title and description after 5 seconds on pause" />
+                <ToggleSwitch x:Name="SkipTimes" Header="Look up when intros and credits are" />
+                <TextBlock Style="{StaticResource Quiet}" Text="Asks introdb.app for each film and episode you play, so that service learns which one it is. Without it, the skip button still uses the chapters in the video." TextWrapping="Wrap" />
+                <ComboBox x:Name="HoldSpeed" Header="Speed while you hold the mouse button on the video" MinWidth="200">
+                    <x:String>Off</x:String>
+                    <x:String>1.5×</x:String>
+                    <x:String>2×</x:String>
+                    <x:String>3×</x:String>
+                </ComboBox>
+                <TextBox x:Name="Audio" Header="Preferred audio languages" Width="320" HorizontalAlignment="Left" PlaceholderText="For example: en, ja" />
+                <TextBox x:Name="Subtitles" Header="Preferred subtitle languages" Width="320" HorizontalAlignment="Left" PlaceholderText="For example: en" />
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Click="ChooseOther_Click" Content="Choose another video player" />
+                    <Button x:Name="ForgetOther" Click="ForgetOther_Click" Content="Forget it" />
+                </StackPanel>
+                <TextBlock x:Name="OtherText" Style="{StaticResource Quiet}" TextWrapping="Wrap" />
+                <ToggleSwitch x:Name="UseOther" Header="Always play there" />
+
+                <TextBlock Style="{StaticResource SectionTitle}" Text="Sources" />
+                <ComboBox x:Name="SourceMode" Header="When you press Play" MinWidth="320">
+                    <x:String>Let me choose a source</x:String>
+                    <x:String>Play the first source</x:String>
+                    <x:String>Play the first source that matches</x:String>
+                </ComboBox>
+                <TextBox x:Name="SourceWords" Header="What it has to match" Width="320" HorizontalAlignment="Left" PlaceholderText="For example: 4k hevc, 1080p -cam" />
+                <TextBlock x:Name="SourceWordsHelp" Style="{StaticResource Quiet}" Text="Commas separate wishes, best first. All words of a wish have to appear in the source, and words with a minus must not. If nothing matches, you choose." TextWrapping="Wrap" />
+                <ComboBox x:Name="Reuse" Header="Use the source from last time again" MinWidth="320">
+                    <x:String>Never</x:String>
+                    <x:String>For an hour</x:String>
+                    <x:String>For six hours</x:String>
+                    <x:String>For a day</x:String>
+                    <x:String>For a week</x:String>
+                </ComboBox>
+                <ToggleSwitch x:Name="AutoNext" Header="Play the next episode by itself" />
+                <TextBlock Style="{StaticResource Quiet}" Text="Looks for a source like that of the episode before. After three episodes without a sign of you it asks whether you are still watching." TextWrapping="Wrap" />
+                <ToggleSwitch x:Name="Torrents" Header="Torrent sources" />
+                <TextBlock x:Name="TorrentText" Style="{StaticResource Quiet}" TextWrapping="Wrap" />
+
+                <ToggleSwitch x:Name="Debrid" Header="Get torrents from your debrid service" />
+                <TextBlock Style="{StaticResource Quiet}" Text="Uses TorBox, Premiumize or Real-Debrid if you have connected one on the Account page. This PC then does not join the torrent, and nobody sees your IP address except the service." TextWrapping="Wrap" />
+
+                <TextBlock Style="{StaticResource SectionTitle}" Text="Downloads" />
+                <TextBlock x:Name="FolderText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                <Button Click="ChooseFolder_Click" Content="Choose another folder" />
+
+                <Expander HorizontalAlignment="Left" Header="Subtitle appearance" Width="420" HorizontalContentAlignment="Stretch">
+                    <c:SubtitleStylePanel />
+                </Expander>
+
+                <TextBlock Style="{StaticResource SectionTitle}" Text="Your data" />
+                <TextBlock x:Name="DataPath" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                <Button x:Name="ClearButton" Content="Clear watch history">
+                    <Button.Flyout>
+                        <Flyout x:Name="ClearFlyout">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="This forgets every position and watched mark on this PC." />
+                                <Button Click="Clear_Click" Content="Clear history" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+
+                <TextBlock Style="{StaticResource SectionTitle}" Text="About" />
+                <TextBlock TextWrapping="Wrap" Text="Fernlight 0.3 is an independent app that works with the same add-ons as Nuvio. It is not made or endorsed by the Nuvio project. Free software under the GNU GPL, version 3. Playback uses LibVLC by VideoLAN (LGPL 2.1 or later) and, if you choose it, mpv (GPL, or LGPL 2.1 or later, depending on the build). Torrents use MonoTorrent (MIT). Skip times come from IntroDB (introdb.app). This product uses the TMDB API but is not endorsed or certified by TMDB." />
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>

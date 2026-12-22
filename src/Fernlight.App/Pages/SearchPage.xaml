@@ -1,0 +1,24 @@
+<Page
+    x:Class="Fernlight.App.Pages.SearchPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Fernlight.App.Controls"
+    xmlns:core="using:Fernlight.Core"
+    xmlns:p="using:Fernlight.App.Pages"
+    xmlns:s="using:Fernlight.App.Services"
+    NavigationCacheMode="Disabled">
+    <ScrollViewer>
+        <StackPanel Padding="0,24,0,36" Spacing="16">
+            <TextBlock x:Name="Heading" Margin="36,0" Style="{StaticResource PageTitle}" />
+            <TextBlock x:Name="Status" Margin="36,0" TextWrapping="Wrap" />
+            <ItemsControl ItemsSource="{x:Bind Rows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="c:RowModel">
+                        <c:MediaRow Row="{x:Bind}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <c:Skeleton x:Name="Waiting" Margin="30,0,0,0" Kind="Rows" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

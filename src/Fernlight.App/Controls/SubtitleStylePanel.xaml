@@ -1,0 +1,43 @@
+<UserControl
+    x:Class="Fernlight.App.Controls.SubtitleStylePanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Spacing="14">
+        <Border Height="96" CornerRadius="{StaticResource ControlCornerRadius}">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Offset="0" Color="#FF3E5C76" />
+                    <GradientStop Offset="1" Color="#FF8A7B66" />
+                </LinearGradientBrush>
+            </Border.Background>
+            <Border x:Name="PreviewBack" Padding="8,2" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock x:Name="Preview" Text="This is how subtitles look." />
+            </Border>
+        </Border>
+        <Slider x:Name="Size" Header="Size" Maximum="250" Minimum="50" StepFrequency="10" ValueChanged="Slider_Changed" />
+        <ComboBox x:Name="FontChoice" HorizontalAlignment="Stretch" Header="Font" SelectionChanged="Font_Changed" />
+        <StackPanel Spacing="4">
+            <TextBlock Text="Text colour" />
+            <StackPanel x:Name="TextColors" Orientation="Horizontal" />
+        </StackPanel>
+        <Slider x:Name="Opaque" Header="Text opacity" Maximum="100" Minimum="20" StepFrequency="10" ValueChanged="Slider_Changed" />
+        <CheckBox x:Name="Bold" Click="Check_Click" Content="Bold" />
+        <Slider x:Name="Outline" Header="Outline" Maximum="20" Minimum="0" ValueChanged="Slider_Changed" />
+        <StackPanel Spacing="4">
+            <TextBlock Text="Outline colour" />
+            <StackPanel x:Name="OutlineColors" Orientation="Horizontal" />
+        </StackPanel>
+        <Slider x:Name="Backing" Header="Background" Maximum="100" Minimum="0" StepFrequency="10" ValueChanged="Slider_Changed" />
+        <StackPanel Spacing="4">
+            <TextBlock Text="Background colour" />
+            <StackPanel x:Name="BackColors" Orientation="Horizontal" />
+        </StackPanel>
+        <Slider x:Name="Corners" Header="Rounded background corners (mpv only)" Maximum="60" Minimum="0" StepFrequency="10" ValueChanged="Slider_Changed" />
+        <CheckBox x:Name="DropShadow" Click="Check_Click" Content="Drop shadow" />
+        <Slider x:Name="ShadowStrength" Header="Shadow strength" Maximum="100" Minimum="10" StepFrequency="10" ValueChanged="Slider_Changed" />
+        <Slider x:Name="Raise" Header="Distance from the bottom" Maximum="300" Minimum="0" StepFrequency="10" ValueChanged="Slider_Changed" />
+        <CheckBox x:Name="NoSounds" Click="Check_Click" Content="Hide sound descriptions and speaker names (mpv only)" />
+        <TextBlock Style="{StaticResource Quiet}" Text="Applies to text subtitles. Styled (ASS) and picture subtitles keep their own look." TextWrapping="Wrap" />
+        <Button Click="Reset_Click" Content="Reset" />
+    </StackPanel>
+</UserControl>

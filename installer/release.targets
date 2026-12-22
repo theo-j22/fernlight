@@ -1,0 +1,11 @@
+<Project>
+  <!-- Added to the publish command by build-installer.ps1, so that a release does not carry the folder it was built in. -->
+  <PropertyGroup>
+    <PathMap>$(FernlightBuildRoot)=/fernlight</PathMap>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- %25 is a percent sign: the linker replaces %_PDB% with the bare file name. -->
+    <LinkerArg Include="/PDBALTPATH:%25_PDB%25" />
+  </ItemGroup>
+</Project>

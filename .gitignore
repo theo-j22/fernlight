@@ -1,0 +1,12 @@
+bin/
+obj/
+.vs/
+*.user
+native/
+installer/work/
+installer/output/
+installer/fernlight-source.zip
+installer/mpv/work/
+installer/mpv/out/
+installer/mpv/sources/
+*.dll

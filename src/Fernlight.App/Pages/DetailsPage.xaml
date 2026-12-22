@@ -1,0 +1,158 @@
+<Page
+    x:Class="Fernlight.App.Pages.DetailsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Fernlight.App.Controls"
+    xmlns:p="using:Fernlight.App.Pages"
+    xmlns:s="using:Fernlight.App.Services"
+    SizeChanged="Page_SizeChanged">
+    <Grid>
+        <ScrollViewer x:Name="Scroller" ViewChanged="Scroller_ViewChanged">
+            <StackPanel Padding="0,0,0,36" Spacing="24">
+                <Grid x:Name="Hero">
+                    <!-- The picture itself fades out, so it blends into whatever is behind it. -->
+                    <Grid x:Name="BackdropHolder" VerticalAlignment="Bottom">
+                        <Image x:Name="Backdrop" HorizontalAlignment="Right" VerticalAlignment="Bottom" Stretch="UniformToFill" />
+                    </Grid>
+                    <Grid Padding="36,48,36,8" VerticalAlignment="Bottom" ColumnSpacing="32">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid x:Name="PosterHolder" VerticalAlignment="Bottom">
+                            <Border x:Name="PosterFrame" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" CornerRadius="{StaticResource OverlayCornerRadius}">
+                                <Image x:Name="Poster" HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="UniformToFill" />
+                            </Border>
+                        </Grid>
+                        <Grid x:Name="TextHolder" Grid.Column="1" VerticalAlignment="Bottom">
+                            <StackPanel MaxWidth="620" HorizontalAlignment="Left" Spacing="12">
+                                <StackPanel.Transitions>
+                                    <TransitionCollection>
+                                        <EntranceThemeTransition FromVerticalOffset="24" />
+                                    </TransitionCollection>
+                                </StackPanel.Transitions>
+                                <TextBlock x:Name="Heading" AutomationProperties.HeadingLevel="Level1" MaxLines="2" Style="{StaticResource TitleLargeTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                                <StackPanel Spacing="4">
+                                    <TextBlock x:Name="Facts" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock x:Name="Genres" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock x:Name="Scores" Style="{StaticResource Quiet}" TextWrapping="Wrap" Visibility="Collapsed" />
+                                </StackPanel>
+                                <TextBlock x:Name="Description" MaxLines="5" Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True" TextTrimming="CharacterEllipsis" />
+                                <c:Skeleton x:Name="Waiting" Kind="Text" />
+                                <StackPanel x:Name="Resume" MaxWidth="320" HorizontalAlignment="Left" Orientation="Horizontal" Spacing="12" Visibility="Collapsed">
+                                    <ProgressBar x:Name="ResumeBar" Width="180" VerticalAlignment="Center" Maximum="1" />
+                                    <TextBlock x:Name="ResumeText" Style="{StaticResource Quiet}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,4,0,0" Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="PlayButton" MinWidth="140" Padding="20,10" Click="Play_Click" Style="{StaticResource AccentButtonStyle}">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <FontIcon FontSize="16" Glyph="&#xF5B0;" />
+                                            <TextBlock x:Name="PlayLabel" Text="Play" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="AskButton" Padding="14,10" AutomationProperties.Name="Choose a source" Click="Ask_Click" ToolTipService.ToolTip="Choose a source" Visibility="Collapsed">
+                                        <FontIcon FontSize="16" Glyph="&#xE8AB;" />
+                                    </Button>
+                                    <ToggleButton x:Name="Saved" Padding="16,10" Click="Saved_Click" ToolTipService.ToolTip="Library">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <FontIcon x:Name="SavedIcon" FontSize="16" />
+                                            <TextBlock x:Name="SavedLabel" />
+                                        </StackPanel>
+                                    </ToggleButton>
+                                    <Button x:Name="SaveButton" Padding="16,10" Click="Save_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <FontIcon x:Name="SaveIcon" FontSize="16" Glyph="&#xE896;" />
+                                            <TextBlock x:Name="SaveLabel" Text="Save offline" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="Shuffle" Padding="14,10" AutomationProperties.Name="Play a random episode" Click="Shuffle_Click" ToolTipService.ToolTip="Play a random episode" Visibility="Collapsed">
+                                        <FontIcon FontSize="16" Glyph="&#xE8B1;" />
+                                    </Button>
+                                </StackPanel>
+                                <InfoBar x:Name="Notice" />
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Grid>
+
+                <c:Skeleton x:Name="EpisodesWaiting" Margin="30,0,0,0" Kind="Episodes" />
+                <StackPanel x:Name="EpisodeArea" Spacing="16" Visibility="Collapsed">
+                    <ScrollViewer x:Name="SeasonScroller" HorizontalScrollBarVisibility="Hidden" HorizontalScrollMode="Auto" VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled">
+                        <StackPanel x:Name="SeasonList" Padding="36,2" AutomationProperties.Name="Seasons" Orientation="Horizontal" Spacing="8" />
+                    </ScrollViewer>
+                    <ItemsRepeater x:Name="EpisodeList" Margin="30,0">
+                        <ItemsRepeater.Layout>
+                            <!-- Cards grow together until they fill the row. -->
+                            <UniformGridLayout ItemsStretch="Uniform" MinColumnSpacing="12" MinItemHeight="300" MinItemWidth="300" MinRowSpacing="12" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="p:EpisodeRow">
+                                <Button HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="{x:Bind Title}" Click="Episode_Click" IsEnabled="{x:Bind IsReleased}" Style="{StaticResource BareButton}" Tag="{x:Bind}">
+                                    <Button.ContextFlyout>
+                                        <MenuFlyout>
+                                            <MenuFlyoutItem Click="Ask_Click" Tag="{x:Bind}" Text="Choose a source" />
+                                            <MenuFlyoutItem Click="Save_Click" Tag="{x:Bind}" Text="{x:Bind SaveAction}" />
+                                            <MenuFlyoutItem Click="Watched_Click" Tag="{x:Bind}" Text="{x:Bind WatchedAction}" />
+                                        </MenuFlyout>
+                                    </Button.ContextFlyout>
+                                    <Grid RowSpacing="10">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="162*" />
+                                            <RowDefinition Height="116*" />
+                                        </Grid.RowDefinitions>
+                                        <Grid Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" CornerRadius="{StaticResource OverlayCornerRadius}">
+                                            <Image HorizontalAlignment="Center" VerticalAlignment="Center" s:Artwork.Thumbnail="{x:Bind Still}" Stretch="UniformToFill" />
+                                            <Border Width="28" Height="28" Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" Background="{ThemeResource AccentFillColorDefaultBrush}" CornerRadius="14" Visibility="{x:Bind s:Ui.When(IsWatched)}">
+                                                <FontIcon AutomationProperties.Name="Watched" FontSize="14" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" Glyph="&#xE73E;" />
+                                            </Border>
+                                            <Border Width="28" Height="28" Margin="8" HorizontalAlignment="Left" VerticalAlignment="Top" Background="{ThemeResource AccentFillColorDefaultBrush}" CornerRadius="14" Visibility="{x:Bind s:Ui.When(IsSaved)}">
+                                                <FontIcon AutomationProperties.Name="Saved on this PC" FontSize="14" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" Glyph="&#xE896;" />
+                                            </Border>
+                                            <ProgressBar Maximum="1" VerticalAlignment="Bottom" Value="{x:Bind Fraction}" Visibility="{x:Bind s:Ui.When(InProgress)}" />
+                                        </Grid>
+                                        <StackPanel Grid.Row="1" Spacing="2">
+                                            <TextBlock MaxLines="1" Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            <TextBlock Style="{StaticResource Quiet}" Text="{x:Bind Date}" />
+                                            <TextBlock MaxLines="3" Style="{StaticResource Quiet}" Text="{x:Bind Episode.Overview}" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </StackPanel>
+
+                <StackPanel x:Name="AboutArea" Padding="36,0" Spacing="12" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="About" />
+                    <Grid x:Name="About" MaxWidth="1000" HorizontalAlignment="Left" ColumnSpacing="24" RowSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                    </Grid>
+                </StackPanel>
+
+                <c:Strip x:Name="CastRow" Title="Cast" Visibility="Collapsed" />
+
+                <c:MediaRow x:Name="Similar" Visibility="Collapsed" />
+                <c:MediaRow x:Name="Related" Visibility="Collapsed" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Takes over from the large poster and title once they have scrolled away. -->
+        <Grid x:Name="Pinned" Height="64" Padding="36,8" VerticalAlignment="Top" Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" ColumnSpacing="14" IsHitTestVisible="False">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Border Width="32" Height="48" CornerRadius="{StaticResource ControlCornerRadius}">
+                <Image x:Name="PinnedPoster" HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="UniformToFill" />
+            </Border>
+            <TextBlock x:Name="PinnedTitle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+            <Button x:Name="PinnedPlay" Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="Play" Click="Play_Click" Style="{StaticResource AccentButtonStyle}">
+                <FontIcon FontSize="14" Glyph="&#xF5B0;" />
+            </Button>
+        </Grid>
+    </Grid>
+</Page>

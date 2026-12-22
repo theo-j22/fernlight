@@ -1,0 +1,51 @@
+Fernlight: licences and source code
+===================================
+
+Fernlight is free software under the GNU General Public License, version 3 (licenses\GPL-3). It comes with no warranty.
+You may pass it on, with its source code. The exact source of this version is in the "source" folder next to this file.
+
+Parts of Fernlight's code are based on Nuvio Desktop, https://github.com/NuvioMedia/NuvioDesktop, by the Nuvio project
+and its contributors, which is under the same licence. Fernlight is a separate app and is not made or endorsed by them.
+
+Parts by others that this installer contains:
+
+  LibVLC 3.0.24, by VideoLAN and contributors
+    GNU Lesser General Public License, version 2.1 or later (licenses\LGPL-2.1). Some of its plugins, such as x264, are
+    under the GNU General Public License, version 2 or later (licenses\GPL-2).
+    Unmodified, from the NuGet package VideoLAN.LibVLC.Windows. It is in the "libvlc" folder and can be replaced there.
+    Source: https://www.videolan.org/vlc/download-sources.html and https://code.videolan.org/videolan/vlc
+    Packaging: https://code.videolan.org/videolan/libvlc-nuget
+
+  LibVLCSharp 3.10.2, by VideoLAN and contributors
+    GNU Lesser General Public License, version 2.1 or later (licenses\LGPL-2.1).
+    It is compiled into Fernlight.exe. With Fernlight's source you can build the app with another version.
+    Source: https://code.videolan.org/videolan/LibVLCSharp
+
+  Windows App SDK, WinUI and Windows ML, by Microsoft
+    Microsoft licence terms (licenses\WindowsAppSDK-license.txt, WindowsAppSDK-ML-license.txt, WindowsML-license.txt).
+    Notices: licenses\WindowsAppSDK-notice.txt, WinUI-notice.txt, WindowsML-ThirdPartyNotices.txt
+
+  WebView2 loader, by Microsoft
+    licenses\WebView2-LICENSE.txt, WebView2-NOTICE.txt
+
+  .NET, by the .NET Foundation and contributors
+    MIT licence (licenses\dotnet-license.txt). Notices: licenses\dotnet-notice.txt
+
+  MonoTorrent 3.0.2, Mono.Nat 3.0.0 and ReusableTasks 4.0.0, by Alan McGovern and contributors
+    MIT licence (licenses\MonoTorrent-license.txt, Mono.Nat-license.txt, ReusableTasks-license.txt).
+    Compiled into Fernlight.exe. Source: https://github.com/alanmcgovern/monotorrent, https://github.com/mono/Mono.Nat
+    and https://github.com/alanmcgovern/ReusableTasks
+
+  mpv (libmpv-2.dll), by the mpv project and contributors
+    GNU Lesser General Public License, version 2.1 or later (licenses\mpv\mpv-LGPL-2.1.txt). Built for Fernlight from the
+    unmodified mpv commit afd386480c, without mpv's GPL parts. It is in the "mpv" folder and can be replaced there.
+    It contains these parts, whose licences are in licenses\mpv:
+      FFmpeg 9.1, libplacebo 7.387.0, FriBidi 1.0.18 (LGPL 2.1 or later), libass 0.17.5, dav1d 1.5.5, FreeType 2.15.0,
+      HarfBuzz 15.2.0, Little CMS 2.20, shaderc 2026.5 with glslang and SPIRV-Tools, SPIRV-Cross 1.4.370.0,
+      zlib-ng 2.3.3, libxml2 2.15.4, uchardet 0.0.8 (MPL 1.1, GPL 2 or LGPL 2.1), nv-codec-headers 13.1.15.0,
+      win-iconv 0.0.10 (public domain).
+    This software uses the FreeType library, copyright The FreeType Project (www.freetype.org).
+    Source: the complete source of all of them and the build script are in this installer. Run it and choose
+    "Also keep the source code of the mpv player". They are then in the "source\mpv" folder.
+
+The installer was made with Inno Setup, https://jrsoftware.org

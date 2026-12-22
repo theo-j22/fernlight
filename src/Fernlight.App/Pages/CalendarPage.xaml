@@ -1,0 +1,22 @@
+<Page
+    x:Class="Fernlight.App.Pages.CalendarPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Fernlight.App.Controls">
+    <ScrollViewer>
+        <StackPanel Padding="{StaticResource PagePadding}" Spacing="16">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Calendar" />
+            <SelectorBar x:Name="Range" SelectionChanged="Range_SelectionChanged">
+                <SelectorBarItem x:Name="Coming" IsSelected="True" Text="Coming up" />
+                <SelectorBarItem Text="Last 7 days" />
+            </SelectorBar>
+            <c:Skeleton x:Name="Waiting" Kind="Cards" />
+            <TextBlock x:Name="Note" Style="{StaticResource Quiet}" TextWrapping="Wrap" />
+            <ItemsRepeater x:Name="Cards">
+                <ItemsRepeater.Layout>
+                    <UniformGridLayout ItemsStretch="Fill" MinColumnSpacing="12" MinItemHeight="98" MinItemWidth="320" MinRowSpacing="12" />
+                </ItemsRepeater.Layout>
+            </ItemsRepeater>
+        </StackPanel>
+    </ScrollViewer>
+</Page>
