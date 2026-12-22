@@ -8,7 +8,7 @@ its problems there. Its name, icon and look are its own. Its code is written in 
 [NuvioDesktop](https://github.com/NuvioMedia/NuvioDesktop), see [Licence](#licence).
 
 This is an early version. Not tried yet with the real thing: torrents from other people, casting to a TV or Chromecast,
-debrid services, media servers and Trakt. The ARM64 version has never been run.
+debrid services, media servers, Trakt, and HDR output on an HDR screen. The ARM64 version has never been run.
 
 ## Build and run
 
@@ -118,7 +118,7 @@ comes back when you sign out.
 
 ## Compared with Nuvio Desktop
 
-| Feature | Fernlight 0.4 |
+| Feature | Fernlight 0.5 |
 | --- | --- |
 | Add-ons: install, turn off, remove, refresh | Yes |
 | Home rows from add-on catalogues, See all with paging | Yes |
@@ -171,7 +171,8 @@ comes back when you sign out.
 | Plugins | Yes, those of the Nuvio profile and others by address. Without their own settings pages. See above |
 | Watch party | No |
 | RTX or Intel upscaling | Only with mpv, if the driver offers it |
-| RTX HDR, HDR output | No |
+| HDR output | Only with mpv, on a screen with HDR turned on in Windows. Dolby Vision is shown as HDR10 |
+| RTX HDR | No |
 | App updates, translations | No |
 
 ## Licence

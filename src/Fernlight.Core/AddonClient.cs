@@ -13,7 +13,7 @@ public sealed class AddonClient(HttpClient http)
     public static HttpClient CreateHttpClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(25), MaxResponseContentBufferSize = MaxResponseBytes };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Fernlight/0.4");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Fernlight/0.5");
         return client;
     }
 

@@ -33,7 +33,7 @@ public sealed class ImageCache(string folder, HttpClient http, long maxBytes = 5
             Timeout = TimeSpan.FromSeconds(25),
             MaxResponseContentBufferSize = MaxImageBytes,
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Fernlight/0.4");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Fernlight/0.5");
         return client;
     }
 

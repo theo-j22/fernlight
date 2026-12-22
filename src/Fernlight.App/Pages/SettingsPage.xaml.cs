@@ -49,6 +49,10 @@ public sealed partial class SettingsPage : Page
         ShowSourceWords();
         Reuse.SelectedIndex = Math.Max(0, Array.IndexOf(ReuseHours, settings.Current.ReuseHours));
         AutoNext.IsOn = settings.Current.AutoNext;
+        Hdr.IsOn = settings.Current.Hdr;
+        using (var hdr = new HdrWatch(App.Shell.AppWindow.Id))
+            HdrText.Text = "Used from the next video on, while HDR is turned on in Windows. " + (hdr.Screen is not null
+                ? "It is on for this screen." : "It is not on for this screen, so HDR videos are shown with ordinary colours.");
         Stereo.IsOn = settings.Current.Stereo;
         PauseInfo.IsOn = settings.Current.PauseInfo;
         HoldSpeed.SelectedIndex = Math.Max(0, Array.IndexOf(HoldSpeeds, settings.Current.HoldSpeed));
@@ -89,6 +93,7 @@ public sealed partial class SettingsPage : Page
         };
         Reuse.SelectionChanged += (_, _) => settings.Update(s => s with { ReuseHours = ReuseHours[Math.Max(0, Reuse.SelectedIndex)] });
         AutoNext.Toggled += (_, _) => settings.Update(s => s with { AutoNext = AutoNext.IsOn });
+        Hdr.Toggled += (_, _) => settings.Update(s => s with { Hdr = Hdr.IsOn });
         Stereo.Toggled += (_, _) => settings.Update(s => s with { Stereo = Stereo.IsOn });
         PauseInfo.Toggled += (_, _) => settings.Update(s => s with { PauseInfo = PauseInfo.IsOn });
         HoldSpeed.SelectionChanged += (_, _) => settings.Update(s => s with { HoldSpeed = HoldSpeeds[Math.Max(0, HoldSpeed.SelectedIndex)] });

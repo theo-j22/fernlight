@@ -209,6 +209,8 @@ public sealed record AppSettings
     public string OtherPlayer { get; set; } = "";
     public bool UseOtherPlayer { get; init; }
     public Upscaling Upscaling { get; init; }
+    /// <summary>Use HDR on a screen that has it turned on. Only mpv can do this.</summary>
+    public bool Hdr { get; set; } = true;
 
     public bool RememberSearches { get; set; } = true;
     public IReadOnlyList<string> Searches { get; set; } = [];

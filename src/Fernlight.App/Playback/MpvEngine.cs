@@ -86,6 +86,11 @@ internal sealed unsafe class MpvEngine : VideoEngine
     private volatile string? _subtitleCodec;
     private volatile bool _drawsCaption;
     private double _screenWidth, _screenHeight;
+    // HDR. The screen comes from the UI thread, and how the video stores brightness from the one that listens.
+    private readonly Lock _hdrLock = new();
+    private HdrScreen? _screen;
+    private string? _transfer;
+    private volatile bool _showsHdr;
 
     public MpvEngine(VideoSurface surface, AppSettings settings) : base(surface.DispatcherQueue)
     {
@@ -121,7 +126,7 @@ internal sealed unsafe class MpvEngine : VideoEngine
 
         foreach (var name in (string[])["time-pos", "duration", "demuxer-cache-time", "dwidth", "dheight", "osd-width", "osd-height", "video-params/h"]) Mpv.mpv_observe_property(_mpv, 0, name, Mpv.FormatDouble);
         foreach (var name in (string[])["pause", "paused-for-cache"]) Mpv.mpv_observe_property(_mpv, 0, name, Mpv.FormatFlag);
-        foreach (var name in (string[])["track-list", "chapter-list", "sub-text", "current-tracks/sub/codec"]) Mpv.mpv_observe_property(_mpv, 0, name, Mpv.FormatString);
+        foreach (var name in (string[])["track-list", "chapter-list", "sub-text", "current-tracks/sub/codec", "video-out-params/gamma", "video-target-params/gamma"]) Mpv.mpv_observe_property(_mpv, 0, name, Mpv.FormatString);
         surface.Resized += Surface_Resized;
         new Thread(Listen) { IsBackground = true, Name = "mpv events" }.Start();
     }
@@ -135,6 +140,10 @@ internal sealed unsafe class MpvEngine : VideoEngine
     public override long? BufferedUntil => Milliseconds(ref _bufferedUntil) is > 0 and var until ? until : null;
 
     public override double? Shape => (Volatile.Read(ref _width), Volatile.Read(ref _height)) is (> 0 and var width, > 0 and var height) ? width / height : null;
+
+    public override bool ShowsHdr => _showsHdr;
+
+    public override void SetScreen(HdrScreen? screen) => UseHdr(() => _screen = screen);
 
     public override double Speed
     {
@@ -315,6 +324,11 @@ internal sealed unsafe class MpvEngine : VideoEngine
             case "chapter-list" when known: _chapters = Chapter.Parse(Marshal.PtrToStringUTF8(*(nint*)property->Data) ?? "[]"); break;
             case "sub-text": _captionChanged = true; break;
             case "current-tracks/sub/codec": (_subtitleCodec, _captionChanged) = (known ? Marshal.PtrToStringUTF8(*(nint*)property->Data) : null, true); break;
+            case "video-out-params/gamma":
+                var transfer = known ? Marshal.PtrToStringUTF8(*(nint*)property->Data) : null;
+                UseHdr(() => _transfer = transfer);
+                break;
+            case "video-target-params/gamma": _showsHdr = known && Marshal.PtrToStringUTF8(*(nint*)property->Data) == "pq"; break;
             case "demuxer-cache-time": Volatile.Write(ref _bufferedUntil, known ? *(double*)property->Data : 0); break;
             case "paused-for-cache" when known: _waiting = !_hasPicture || *(int*)property->Data != 0; break;
             case "pause" when known:
@@ -333,6 +347,18 @@ internal sealed unsafe class MpvEngine : VideoEngine
         if (scale == _scale) return;
         _scale = scale;
         Set("vf", scale == 1 ? "" : $"d3d11vpp=scaling-mode={(_upscaling == Upscaling.Nvidia ? "nvidia" : "intel")}:scale={scale}");
+    }
+
+    private void UseHdr(Action change)
+    {
+        lock (_hdrLock)
+        {
+            var before = HdrScreen.MpvOptions(_screen, _transfer);
+            change();
+            var options = HdrScreen.MpvOptions(_screen, _transfer);
+            if (options.SequenceEqual(before)) return;
+            foreach (var (name, value) in options) Set(name, value);
+        }
     }
 
     private void ShowSwapChain()

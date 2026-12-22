@@ -270,6 +270,10 @@ public sealed class PluginStoreTests : IDisposable
         server.Rows = "[]";
         await store.RefreshAsync(now: true);
         Assert.Empty(store.Current.Collections);
+        Assert.Null(store.Problem);
+        server.Rows = "not json";
+        await store.RefreshAsync(now: true);
+        Assert.NotNull(store.Problem);
         Assert.All(server.Methods, m => Assert.Equal("GET", m));
         Assert.Contains("profile_id=eq.3", server.LastQuery);
     }

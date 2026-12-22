@@ -63,6 +63,8 @@
                     <x:String>Intel</x:String>
                 </ComboBox>
                 <TextBlock Style="{StaticResource Quiet}" Text="Lets the graphics card enlarge videos that are smaller than the window. It also has to be turned on in the driver's own app, and uses more power." TextWrapping="Wrap" />
+                <ToggleSwitch x:Name="Hdr" Header="Show HDR videos in HDR (mpv only)" />
+                <TextBlock x:Name="HdrText" Style="{StaticResource Quiet}" TextWrapping="Wrap" />
                 <ToggleSwitch x:Name="Stereo" Header="Mix surround sound down to stereo (mpv only)" />
                 <ToggleSwitch x:Name="PauseInfo" Header="Show title and description after 5 seconds on pause" />
                 <ToggleSwitch x:Name="SkipTimes" Header="Look up when intros and credits are" />
@@ -128,7 +130,7 @@
                 </Button>
 
                 <TextBlock Style="{StaticResource SectionTitle}" Text="About" />
-                <TextBlock TextWrapping="Wrap" Text="Fernlight 0.4 is an independent app that works with the same add-ons as Nuvio. It is not made or endorsed by the Nuvio project. Free software under the GNU GPL, version 3. Playback uses LibVLC by VideoLAN (LGPL 2.1 or later) and, if you choose it, mpv (GPL, or LGPL 2.1 or later, depending on the build). Torrents use MonoTorrent (MIT). Plugins use Jint (BSD) and AngleSharp (MIT). Skip times come from IntroDB (introdb.app). This product uses the TMDB API but is not endorsed or certified by TMDB." />
+                <TextBlock TextWrapping="Wrap" Text="Fernlight 0.5 is an independent app that works with the same add-ons as Nuvio. It is not made or endorsed by the Nuvio project. Free software under the GNU GPL, version 3. Playback uses LibVLC by VideoLAN (LGPL 2.1 or later) and, if you choose it, mpv (GPL, or LGPL 2.1 or later, depending on the build). Torrents use MonoTorrent (MIT). Plugins use Jint (BSD) and AngleSharp (MIT). Skip times come from IntroDB (introdb.app). This product uses the TMDB API but is not endorsed or certified by TMDB." />
             </StackPanel>
         </Grid>
     </ScrollViewer>

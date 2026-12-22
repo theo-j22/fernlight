@@ -119,7 +119,7 @@ public sealed class AppServices
     private static HttpClient CreateServiceHttp()
     {
         var client = new HttpClient();
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Fernlight/0.4");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Fernlight/0.5");
         return client;
     }
 }

@@ -14,6 +14,7 @@ public sealed partial class PluginList : UserControl
     private readonly TextBox _address = new() { PlaceholderText = "https://example.com/manifest.json" };
     private readonly Button _add = new() { Content = "Add" };
     private readonly InfoBar _notice = new();
+    private readonly InfoBar _problem = new() { IsClosable = false, Severity = InfoBarSeverity.Warning };
     private readonly StackPanel _collections = new() { Spacing = 8 };
     private readonly HashSet<string> _open = [];
     private string? _shown;
@@ -35,7 +36,7 @@ public sealed partial class PluginList : UserControl
                     TextWrapping = TextWrapping.Wrap,
                     Text = "Plugins look for sources on websites. They are programs by other people: Fernlight keeps them away from your files, keys and home network, but they learn what you play. Those of your Nuvio profile are used too.",
                 },
-                _all, row, _notice, _collections,
+                _all, row, _notice, _problem, _collections,
             },
         };
         _all.Toggled += (_, _) => { if (!_filling) App.Services.Plugins.SetOn(_all.IsOn); };
@@ -58,6 +59,7 @@ public sealed partial class PluginList : UserControl
         _filling = true;
         _all.IsOn = state.IsOn;
         _filling = false;
+        (_problem.Message, _problem.IsOpen) = (App.Services.Plugins.Problem ?? "", App.Services.Plugins.Problem is not null);
         // A switch that the user has just moved must not be replaced under their hands.
         var now = string.Join('\n', state.Collections.Select(c => $"{c.Address}|{c.Name}|{c.FromAccount}|{c.Problem}|{string.Join(',', c.Plugins.Select(p => $"{p.Id} {p.Version} {p.IsRetired}"))}"));
         if (now == _shown) return;

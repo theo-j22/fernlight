@@ -65,6 +65,9 @@ public sealed class PluginStore(string folder, HttpClient http, AccountClient ac
     /// <summary>Raised on any thread.</summary>
     public event Action? Changed;
 
+    /// <summary>Why the account's plugins could not be read, or null.</summary>
+    public string? Problem { get; private set; }
+
     public PluginState Current
     {
         get { lock (_gate) return States.GetValueOrDefault(owner()) ?? new PluginState(); }
@@ -120,9 +123,11 @@ public sealed class PluginStore(string folder, HttpClient http, AccountClient ac
                     if (owner() != whose) return; // The user has switched profiles meanwhile.
                     _pulled = (whose, _time.GetUtcNow());
                     Merge(whose, addresses);
+                    Report(null);
                 }
-                // An own server may not have plugins, and what is known already will do.
-                catch (Exception e) when (e is AccountException or JsonException or InvalidOperationException) { }
+                // What is known already will do.
+                catch (AccountException e) { Report($"The plugins of your Nuvio profile could not be read. {e.Message}"); }
+                catch (Exception e) when (e is JsonException or InvalidOperationException) { Report("The plugins of your Nuvio profile could not be read."); }
             }
             PluginState state;
             lock (_gate) state = States.GetValueOrDefault(whose) ?? new PluginState();
@@ -143,6 +148,13 @@ public sealed class PluginStore(string folder, HttpClient http, AccountClient ac
             FromAccount = present.FromAccount,
             Plugins = [.. read.Plugins.Select(p => present.Plugins.FirstOrDefault(o => o.Id == p.Id) is { } old ? p with { IsOn = old.IsOn } : p)],
         };
+    }
+
+    private void Report(string? problem)
+    {
+        if (Problem == problem) return;
+        Problem = problem;
+        Changed?.Invoke();
     }
 
     private void Merge(string whose, List<string> addresses)

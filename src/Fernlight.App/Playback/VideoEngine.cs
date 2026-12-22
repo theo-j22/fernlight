@@ -43,6 +43,12 @@ public abstract class VideoEngine(DispatcherQueue ui)
     /// <summary>Width by height of the picture as it should look, once known.</summary>
     public abstract double? Shape { get; }
 
+    /// <summary>The picture goes to the screen in HDR.</summary>
+    public virtual bool ShowsHdr => false;
+
+    /// <summary>Tells the engine which HDR screen it is on, or that there is none, for engines that can use it.</summary>
+    public virtual void SetScreen(HdrScreen? screen) { }
+
     public abstract double Speed { get; set; }
     public abstract IReadOnlyList<VideoTrack> AudioTracks { get; }
     public abstract IReadOnlyList<VideoTrack> SubtitleTracks { get; }

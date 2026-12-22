@@ -59,6 +59,8 @@ public sealed partial class PlayerView : UserControl
     private readonly DispatcherTimer _hold = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly CancellationTokenSource _leaving = new();
     private readonly PlayerWindow _window;
+    private readonly HdrWatch? _hdr;
+    private bool _showsHdr;
     private readonly PlayerRequest _request;
     private readonly Episode? _next;
 
@@ -102,6 +104,12 @@ public sealed partial class PlayerView : UserControl
         _request = request;
         _next = ProgressRules.EpisodeAfter(request.Episodes ?? [], request.Target.VideoId, DateTimeOffset.Now);
         _position = App.Services.Progress.ResumePosition(request.Target);
+
+        if (App.Services.Settings.Current is { Hdr: true, UseMpv: true })
+        {
+            _hdr = new HdrWatch(window.AppWindow.Id);
+            _hdr.Changed += () => _engine?.SetScreen(_hdr.Screen);
+        }
 
         Heading.Text = request.Target.Title;
         Subheading.Text = Ui.Join(request.Target.Title, request.Target.Subtitle);
@@ -193,6 +201,7 @@ public sealed partial class PlayerView : UserControl
             _ = StopTvAsync(tv);
         }
         CloseEngine();
+        _hdr?.Dispose();
         if (_torrent is { } torrent) _ = _closing.ContinueWith(_ => torrent.DisposeAsync().AsTask(), TaskScheduler.Default);
         CastMenu.Items.Clear();
         _chromecasts.Clear();
@@ -248,6 +257,7 @@ public sealed partial class PlayerView : UserControl
         engine.Failed += Failed;
         engine.Ended += Ended;
 
+        engine.SetScreen(_hdr?.Screen);
         var settings = App.Services.Settings.Current;
         engine.Play(new VideoRequest(Url, _position)
         {
@@ -355,6 +365,11 @@ public sealed partial class PlayerView : UserControl
             }
             if (engine.Duration > 0) _duration = engine.Duration;
             if (engine.HasPicture && engine.Shape is { } shape) _window.SetShape(shape);
+            if (engine.ShowsHdr != _showsHdr)
+            {
+                _showsHdr = engine.ShowsHdr;
+                Subheading.Text = Ui.Join(_request.Target.Title, _request.Target.Subtitle, _showsHdr ? "HDR" : null);
+            }
             var style = App.Services.Settings.Current.Subtitles;
             if (_shownStyle != style && engine.TrySetStyle(style)) _shownStyle = style;
         }
