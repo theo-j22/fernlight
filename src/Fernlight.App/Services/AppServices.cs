@@ -31,6 +31,10 @@ public sealed class AppServices
         Trakt = new TraktClient(ServiceHttp, new Vault<Dictionary<string, TraktLink>>(Path.Combine(DataFolder, "trakt.bin"), StoredJson.Default.DictionaryStringTraktLink), () => Owner);
         Calendar = new EpisodeCalendar((item, ct) => Addons.GetDetailsAsync(item, ct));
         Addons.OwnSources = target => [.. Servers.Where(s => s.CanHave(target.Item.Type)).Select(s => new SourceProvider(s.Server.Name, ct => s.FindAsync(target, ct)))];
+        PluginHttp = new PluginWeb(() => Connected.Current.Key("tmdb"));
+        Plugins = new PluginStore(DataFolder, AccountHttp, Account, new PluginRuntime(PluginHttp, () => Connected.Current.Key("tmdb")), () => Owner, FindTmdbIdAsync);
+        Sync.StatusChanged += () => _ = Task.Run(() => Plugins.RefreshAsync());
+        Addons.PluginSources = Plugins.SourcesFor;
         Addons.CheckSources = Resolver.MarkAsync;
         Downloads = new DownloadManager(DataFolder, StreamHttp, new DownloadHelp
         {
@@ -79,6 +83,18 @@ public sealed class AppServices
         return DownloadManager.ChooseSubtitles(download.Source.Subtitles, found, Settings.Current.SubtitleLanguage);
     }
 
+    public PluginStore Plugins { get; }
+    /// <summary>Carries the web requests of plugins, apart from everything else.</summary>
+    private PluginWeb PluginHttp { get; }
+
+    /// <summary>From TMDB if it is connected, or else from an add-on that says it.</summary>
+    private async Task<string?> FindTmdbIdAsync(MediaItem item, CancellationToken ct)
+    {
+        if (Connected.Current.Key("tmdb") is not null && await Tmdb.FindIdAsync(item, ct).ConfigureAwait(false) is { } id) return id;
+        try { return (await Addons.GetDetailsAsync(item, ct).ConfigureAwait(false))?.TmdbId; }
+        catch (AddonException) { return null; }
+    }
+
     public ImageCache Images { get; }
     /// <summary>Talks to TVs on the home network.</summary>
     public HttpClient CastHttp { get; }
@@ -103,7 +119,7 @@ public sealed class AppServices
     private static HttpClient CreateServiceHttp()
     {
         var client = new HttpClient();
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Fernlight/0.3");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Fernlight/0.4");
         return client;
     }
 }

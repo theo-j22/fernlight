@@ -48,6 +48,8 @@ public sealed record MediaDetails
     /// <summary>A picture of the title's name.</summary>
     public string? Logo { get; init; }
     public string? DefaultVideoId { get; init; }
+    /// <summary>Its number at TMDB, if the add-on says it.</summary>
+    public string? TmdbId { get; init; }
     public IReadOnlyList<string> Genres { get; init; } = [];
     public IReadOnlyList<string> Directors { get; init; } = [];
     public IReadOnlyList<string> Cast { get; init; } = [];

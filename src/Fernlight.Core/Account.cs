@@ -96,6 +96,9 @@ public sealed record AccountSession
 
     /// <summary>The profile whose add-ons are used, which can be the main one.</summary>
     public int AddonProfile { get; set; } = 1;
+
+    /// <summary>The same for plugins. Sessions from before version 0.4 do not say.</summary>
+    public int? PluginProfile { get; init; }
 }
 
 public sealed record DeviceCode(string Code, string DisplayCode, string Url, TimeSpan Interval, string Nonce);
@@ -105,6 +108,7 @@ public sealed record Profile
     [JsonPropertyName("profile_index")] public int Index { get; set; } = 1;
     [JsonPropertyName("name")] public string Name { get; set; } = "";
     [JsonPropertyName("uses_primary_addons")] public bool UsesPrimaryAddons { get; init; }
+    [JsonPropertyName("uses_primary_plugins")] public bool UsesPrimaryPlugins { get; init; }
     [JsonPropertyName("pin_enabled")] public bool HasPin { get; init; }
     [JsonPropertyName("avatar_color_hex")] public string? Color { get; init; }
     [JsonPropertyName("avatar_url")] public string? Picture { get; init; }
@@ -197,7 +201,7 @@ public sealed class AccountClient(HttpClient http, IVault<AccountSession> vault,
     public void SelectProfile(Profile profile)
     {
         if (Session is { } session)
-            Keep(session with { Profile = profile.Index, ProfileName = profile.Name, ProfileHasPin = profile.HasPin, AddonProfile = profile.AddonProfile });
+            Keep(session with { Profile = profile.Index, ProfileName = profile.Name, ProfileHasPin = profile.HasPin, AddonProfile = profile.AddonProfile, PluginProfile = profile.UsesPrimaryPlugins ? 1 : profile.Index });
     }
 
     /// <summary>Calls a server procedure as the signed-in user.</summary>

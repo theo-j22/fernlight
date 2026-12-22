@@ -22,6 +22,7 @@ namespace Fernlight.Core;
 [JsonSerializable(typeof(Dictionary<string, Connections>))]
 [JsonSerializable(typeof(Dictionary<string, TraktLink>))]
 [JsonSerializable(typeof(IReadOnlyList<MediaCollection>))]
+[JsonSerializable(typeof(Dictionary<string, PluginState>))]
 [JsonSerializable(typeof(Profile))]
 public sealed partial class StoredJson : JsonSerializerContext
 {

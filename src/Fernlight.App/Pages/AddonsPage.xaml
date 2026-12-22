@@ -49,6 +49,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <c:PluginList />
             </StackPanel>
         </Grid>
     </ScrollViewer>

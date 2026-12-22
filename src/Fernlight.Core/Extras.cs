@@ -164,6 +164,13 @@ public sealed class Tmdb(HttpClient http, Func<Connections> connections)
         _ => results,
     };
 
+    /// <summary>A title's number at TMDB, or null if it is not known or TMDB is not connected.</summary>
+    public async Task<string?> FindIdAsync(MediaItem item, CancellationToken ct)
+    {
+        try { return await IdAsync(item.Id, item.Type == "movie" ? "movie" : "tv", ct).ConfigureAwait(false); }
+        catch (ServiceException) { return null; }
+    }
+
     private async Task<string?> IdAsync(string id, string kind, CancellationToken ct)
     {
         var parts = id.Split(':');

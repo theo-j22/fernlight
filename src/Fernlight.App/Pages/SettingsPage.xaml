@@ -128,7 +128,7 @@
                 </Button>
 
                 <TextBlock Style="{StaticResource SectionTitle}" Text="About" />
-                <TextBlock TextWrapping="Wrap" Text="Fernlight 0.3 is an independent app that works with the same add-ons as Nuvio. It is not made or endorsed by the Nuvio project. Free software under the GNU GPL, version 3. Playback uses LibVLC by VideoLAN (LGPL 2.1 or later) and, if you choose it, mpv (GPL, or LGPL 2.1 or later, depending on the build). Torrents use MonoTorrent (MIT). Skip times come from IntroDB (introdb.app). This product uses the TMDB API but is not endorsed or certified by TMDB." />
+                <TextBlock TextWrapping="Wrap" Text="Fernlight 0.4 is an independent app that works with the same add-ons as Nuvio. It is not made or endorsed by the Nuvio project. Free software under the GNU GPL, version 3. Playback uses LibVLC by VideoLAN (LGPL 2.1 or later) and, if you choose it, mpv (GPL, or LGPL 2.1 or later, depending on the build). Torrents use MonoTorrent (MIT). Plugins use Jint (BSD) and AngleSharp (MIT). Skip times come from IntroDB (introdb.app). This product uses the TMDB API but is not endorsed or certified by TMDB." />
             </StackPanel>
         </Grid>
     </ScrollViewer>

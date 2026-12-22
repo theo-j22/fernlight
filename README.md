@@ -85,6 +85,19 @@ when a video is opened, so they are not in the list of downloads or remembered s
 Videos saved offline go to `Videos\Fernlight` unless you choose another folder in Settings. The list of them is in
 `downloads.json`, with the addresses they came from. Only save what you are allowed to copy.
 
+## Plugins
+
+Plugins are small JavaScript programs that look for sources on websites. Fernlight uses those of the signed-in Nuvio
+profile, without changing them there, and others that you add on the Add-ons page. They are written by other people:
+
+- They run in an interpreter without access to files, programs or this app, for at most a minute and with limited memory.
+- They can ask any site on the internet, but nothing on this PC or your home network. System proxies are not used.
+- They learn which titles you open. Your TMDB key is not given to them. They get a stand-in that is only replaced in
+  requests to TMDB itself.
+
+The list is in `plugins.json` and the programs in the `plugins` folder of your data. They are read again after six hours.
+Most plugins need a title's number at TMDB. It comes from TMDB if that is connected, or else from an add-on that says it.
+
 ## Trakt
 
 Trakt only answers apps that are registered with it, and Fernlight has no registration of its own. Create an app in
@@ -105,7 +118,7 @@ comes back when you sign out.
 
 ## Compared with Nuvio Desktop
 
-| Feature | Fernlight 0.3 |
+| Feature | Fernlight 0.4 |
 | --- | --- |
 | Add-ons: install, turn off, remove, refresh | Yes |
 | Home rows from add-on catalogues, See all with paging | Yes |
@@ -155,7 +168,8 @@ comes back when you sign out.
 | Media keys | No |
 | Downloads for offline use | Yes, two at a time, with subtitles. Go on after a restart. Not for HLS or DASH streams |
 | Calendar of new episodes | Yes, for series in the library or watched in the last three months |
-| Watch party, plugins | No |
+| Plugins | Yes, those of the Nuvio profile and others by address. Without their own settings pages. See above |
+| Watch party | No |
 | RTX or Intel upscaling | Only with mpv, if the driver offers it |
 | RTX HDR, HDR output | No |
 | App updates, translations | No |
@@ -168,7 +182,9 @@ Fernlight was written in 2026 with the source of [NuvioDesktop](https://github.c
 is by the Nuvio project and its contributors and under the same licence. The rules for what counts as watched
 (`Progress.cs`) follow Nuvio's. Account sync, sign-in, collections, connected services, media servers, debrid and TMDB
 (`Sync.cs`, `Account.cs`, `Collections.cs`, `Connections.cs`, `ServiceSignIn.cs`, `Servers.cs`, `Debrid.cs`, `Extras.cs`)
-were written from reading Nuvio's code and may contain parts based on it. Thank you to its authors.
+were written from reading Nuvio's code and may contain parts based on it, and so was the plugin support in `Plugins`.
+`Plugins/surroundings.js` there is Nuvio's own code. Thank you to its authors.
 
 LibVLC and LibVLCSharp are LGPL 2.1 or later. The mpv
 builds named above are GPL version 3. Torrents use MonoTorrent, ReusableTasks and Mono.Nat (MIT licence).
+Plugins use Jint (BSD 2-clause licence), Acornima (BSD 3-clause licence) and AngleSharp (MIT licence).

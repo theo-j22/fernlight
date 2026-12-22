@@ -10,6 +10,8 @@ public static class Ui
 
     public static Visibility WhenText(string? value) => When(!string.IsNullOrEmpty(value));
 
+    public static Style Style(string name) => (Style)Application.Current.Resources[name];
+
     public static string Join(params IEnumerable<string?> parts) => string.Join("  ·  ", parts.Where(p => !string.IsNullOrEmpty(p)));
 
     public static string Time(long milliseconds)

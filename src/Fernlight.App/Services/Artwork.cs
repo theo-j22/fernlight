@@ -131,7 +131,7 @@ public static class Artwork
         for (var y = 0; y < down; y++)
         {
             var at = (double)y / down;
-            var (row, low) = (1 - Smooth((at - 0.72) / 0.27), 0.88 * Smooth((at - 0.15) / 0.35));
+            var (row, low) = (1 - Smooth((at - 0.72) / 0.27), 0.88 * Smooth((at - 0.04) / 0.28));
             for (var x = 0; x < across; x++)
             {
                 var (start, strength) = ((y * across + x) * 4, row * edge[x] * (1 - low * side[x]));

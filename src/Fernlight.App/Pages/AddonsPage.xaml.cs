@@ -56,7 +56,7 @@ public sealed partial class AddonsPage : Page
         if (e.Key == VirtualKey.Enter) await InstallAsync();
     }
 
-    private async void Refresh_Click(object sender, RoutedEventArgs e) => await App.Services.Addons.ReloadAsync();
+    private async void Refresh_Click(object sender, RoutedEventArgs e) => await Task.WhenAll(App.Services.Addons.ReloadAsync(), App.Services.Plugins.RefreshAsync(now: true));
 
     private void Enabled_Toggled(object sender, RoutedEventArgs e)
     {

@@ -1,7 +1,11 @@
 namespace Fernlight.Core;
 
 /// <summary>Someone who may have sources for a video.</summary>
-public sealed record SourceProvider(string Name, Func<CancellationToken, Task<IReadOnlyList<StreamSource>>> LoadAsync);
+public sealed record SourceProvider(string Name, Func<CancellationToken, Task<IReadOnlyList<StreamSource>>> LoadAsync)
+{
+    /// <summary>One of many, and failing often is part of its work.</summary>
+    public bool IsPlugin { get; init; }
+}
 
 /// <summary>Installed add-ons and the questions the app asks of all of them together.</summary>
 public sealed class AddonStore
@@ -166,6 +170,9 @@ public sealed class AddonStore
     /// <summary>Places other than add-ons to look for sources, which come first.</summary>
     public Func<PlaybackTarget, IReadOnlyList<SourceProvider>> OwnSources { get; set; } = _ => [];
 
+    /// <summary>Plugins, which are slower and come last.</summary>
+    public Func<PlaybackTarget, IReadOnlyList<SourceProvider>> PluginSources { get; set; } = _ => [];
+
     /// <summary>Has a last look at the sources of an add-on.</summary>
     public Func<IReadOnlyList<StreamSource>, CancellationToken, Task<IReadOnlyList<StreamSource>>> CheckSources { get; set; } = (sources, _) => Task.FromResult(sources);
 
@@ -175,6 +182,7 @@ public sealed class AddonStore
         .. OwnSources(target),
         .. Active.Where(a => a.Manifest!.Supports("stream", target.Item.Type, target.VideoId)).Select(a => new SourceProvider(a.DisplayName, async ct =>
             await CheckSources(await _client.GetStreamsAsync(a, target.Item.Type, target.VideoId, ct).ConfigureAwait(false), ct).ConfigureAwait(false))),
+        .. PluginSources(target).Select(p => p with { LoadAsync = async ct => await CheckSources(await p.LoadAsync(ct).ConfigureAwait(false), ct).ConfigureAwait(false) }),
     ];
 
     /// <summary>Finds a source without asking the user. Returns null if none will do.</summary>

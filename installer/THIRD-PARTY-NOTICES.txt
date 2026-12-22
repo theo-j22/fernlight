@@ -36,6 +36,12 @@ Parts by others that this installer contains:
     Compiled into Fernlight.exe. Source: https://github.com/alanmcgovern/monotorrent, https://github.com/mono/Mono.Nat
     and https://github.com/alanmcgovern/ReusableTasks
 
+  Jint 4.18.2, by Sebastien Ros and contributors: BSD 2-Clause licence (licenses\Jint-license.txt)
+  Acornima 1.9.1, by Adam Simon and contributors: BSD 3-Clause licence (licenses\Acornima-license.txt)
+  AngleSharp 1.11.3, by AngleSharp and contributors: MIT licence (licenses\AngleSharp-license.txt)
+    Compiled into Fernlight.exe. They run Nuvio plugins. Source: https://github.com/sebastienros/jint,
+    https://github.com/adams85/acornima and https://github.com/AngleSharp/AngleSharp
+
   mpv (libmpv-2.dll), by the mpv project and contributors
     GNU Lesser General Public License, version 2.1 or later (licenses\mpv\mpv-LGPL-2.1.txt). Built for Fernlight from the
     unmodified mpv commit afd386480c, without mpv's GPL parts. It is in the "mpv" folder and can be replaced there.

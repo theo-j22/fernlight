@@ -87,23 +87,27 @@ public sealed partial class SourcesView : UserControl
         Add(target.Episode?.Streams ?? [], 0);
 
         List<string> problems = [];
+        var failedPlugins = 0;
         await Task.WhenAll(providers.Select(async (provider, index) =>
         {
             try { Add(await provider.LoadAsync(_leaving.Token), index + 1); }
             catch (Exception error) when (error is AddonException or SourceException)
             {
-                problems.Add($"{provider.Name}: {error.Message}");
+                if (provider.IsPlugin) failedPlugins++;
+                else problems.Add($"{provider.Name}: {error.Message}");
                 Add([], index + 1);
             }
             catch (OperationCanceledException) { }
         }));
 
         Busy.Visibility = Waiting.Visibility = Visibility.Collapsed;
+        // Plugins fail all the time, which only matters if nothing else was found.
+        if (failedPlugins > 0 && _all.Count == 0) problems.Add(failedPlugins == 1 ? "One plugin failed." : $"{failedPlugins} plugins failed.");
         if (_all.Count == 0 && problems.Count == 0)
         {
             problems.Add(providers.Count == 0
-                ? "None of your add-ons offers sources for this title."
-                : "Your add-ons have no sources for this title.");
+                ? "None of your add-ons or plugins offers sources for this title."
+                : "Your add-ons and plugins have no sources for this title.");
         }
         Status.Text = string.Join(Environment.NewLine, problems);
         Status.Visibility = Ui.When(problems.Count > 0);

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Fernlight.Core;
 
@@ -7,7 +8,7 @@ namespace Fernlight.Core;
 /// Reads add-on responses. Add-ons are written by many people, so an entry that is missing something
 /// essential is skipped and a field of the wrong type is treated as absent.
 /// </summary>
-public static class AddonParser
+public static partial class AddonParser
 {
     public static AddonManifest Manifest(string json)
     {
@@ -46,6 +47,7 @@ public static class AddonParser
             Item = item,
             Runtime = Text(meta, "runtime"),
             Logo = Text(meta, "logo"),
+            TmdbId = (meta.TryGetProperty("moviedb_id", out var tmdb) ? Scalar(tmdb) : null) is { } number && number.All(char.IsAsciiDigit) ? number : null,
             DefaultVideoId = Object(meta, "behaviorHints") is { } hints ? Text(hints, "defaultVideoId") : null,
             Genres = Names(meta, "genres", "genre"),
             Directors = Names(meta, "director", "directors"),
@@ -181,16 +183,64 @@ public static class AddonParser
         };
     }
 
-    private static Dictionary<string, string> RequestHeaders(JsonElement? hints)
+    /// <summary>What a plugin answered: a list of sources that names things a little differently from an add-on.</summary>
+    public static IReadOnlyList<StreamSource> PluginSources(string json, string pluginName)
+    {
+        using var document = JsonDocument.Parse(json);
+        if (document.RootElement.ValueKind != JsonValueKind.Array) return [];
+        return [.. document.RootElement.EnumerateArray().Select(s => PluginSource(s, pluginName)).OfType<StreamSource>()];
+    }
+
+    private static StreamSource? PluginSource(JsonElement e, string pluginName)
+    {
+        if (e.ValueKind != JsonValueKind.Object) return null;
+        var url = Shown(e, "url") ?? (Object(e, "url") is { } inner ? Shown(inner, "url") : null);
+        var torrent = TorrentLink.FromStream(Shown(e, "infoHash"), [], Integer(e, "fileIdx")) ?? TorrentLink.FromMagnet(url);
+        var direct = torrent is null && IsWeb(url);
+        if (torrent is null && !direct) return null;
+        // Encrypted video needs a key exchange that the players do not have.
+        var locked = Object(e, "behaviorHints") is { } hints && hints.TryGetProperty("clearKeys", out var keys) && keys.ValueKind is JsonValueKind.Object or JsonValueKind.Array or JsonValueKind.String;
+        var (name, title, size) = (Shown(e, "name"), Shown(e, "title"), Shown(e, "size"));
+        var facts = string.Join(" · ", new[] { title == name ? null : title, Shown(e, "quality"), size, Shown(e, "language") }.Where(t => t is not null).Distinct());
+        return new StreamSource
+        {
+            Kind = locked ? SourceKind.Unsupported : direct ? SourceKind.Direct : SourceKind.Torrent,
+            AddonName = pluginName,
+            Url = direct ? url : null,
+            Torrent = torrent,
+            Name = name ?? title ?? pluginName,
+            Description = facts.Length > 0 ? facts : null,
+            SizeBytes = SizeOf(size),
+            RequestHeaders = Headers(Object(e, "headers")),
+            Subtitles = SubtitleList(e),
+        };
+    }
+
+    /// <summary>Text to show. Careless plugins turn objects into text, which nobody can read.</summary>
+    private static string? Shown(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var value) && Scalar(value)?.Trim() is { Length: > 0 } text && !text.Contains("[object") ? text : null;
+
+    private static long? SizeOf(string? text)
+    {
+        if (text is null || SizeText().Match(text) is not { Success: true } match) return null;
+        if (!double.TryParse(match.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture, out var number)) return null;
+        return (long)(number * (char.ToUpperInvariant(match.Groups[2].Value[0]) switch { 'T' => 1L << 40, 'G' => 1L << 30, 'M' => 1L << 20, _ => 1L << 10 }));
+    }
+
+    [GeneratedRegex(@"(\d{1,5}(?:[.,]\d{1,3})?)\s*([KMGT])i?B", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SizeText();
+
+    private static Dictionary<string, string> RequestHeaders(JsonElement? hints) =>
+        Headers(hints is { } h && Object(h, "proxyHeaders") is { } proxy ? Object(proxy, "request") : null);
+
+    private static Dictionary<string, string> Headers(JsonElement? headers)
     {
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (hints is { } h && Object(h, "proxyHeaders") is { } proxy && Object(proxy, "request") is { } request)
+        if (headers is not { } some) return result;
+        foreach (var header in some.EnumerateObject())
         {
-            foreach (var header in request.EnumerateObject())
-            {
-                // A line break in a value could smuggle in another header.
-                if (Scalar(header.Value) is { } value && !value.Contains('\n') && !value.Contains('\r')) result[header.Name] = value;
-            }
+            // A line break in a value could smuggle in another header.
+            if (Scalar(header.Value) is { } value && !value.Contains('\n') && !value.Contains('\r')) result[header.Name] = value;
         }
         return result;
     }
