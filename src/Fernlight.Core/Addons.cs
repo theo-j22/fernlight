@@ -2,7 +2,11 @@ namespace Fernlight.Core;
 
 public sealed record AddonResource(string Name, IReadOnlyList<string> Types, IReadOnlyList<string> IdPrefixes);
 
-public sealed record CatalogExtra(string Name, bool IsRequired, IReadOnlyList<string> Options);
+public sealed record CatalogExtra(string Name, bool IsRequired, IReadOnlyList<string> Options)
+{
+    /// <summary>The value the add-on wants when the user has not chosen one.</summary>
+    public string? Default { get; init; }
+}
 
 public sealed record AddonCatalog(string Type, string Id, string Name, IReadOnlyList<CatalogExtra> Extra)
 {
@@ -11,8 +15,17 @@ public sealed record AddonCatalog(string Type, string Id, string Name, IReadOnly
 
     public bool SupportsPaging => Find("skip") is not null;
 
+    /// <summary>Whether the add-on wants this as a row on Home. Null if it does not say.</summary>
+    public bool? ShowInHome { get; init; }
+
+    /// <summary>The genre to ask for when the add-on needs one and says which.</summary>
+    public string? DefaultGenre => Find("genre") is { IsRequired: true } genre ? genre.Default : null;
+
     /// <summary>Can be shown without asking the user anything first.</summary>
-    public bool IsBrowsable => Extra.All(e => !e.IsRequired);
+    public bool IsBrowsable => Extra.All(e => !e.IsRequired || (e.Name.Equals("genre", StringComparison.OrdinalIgnoreCase) && e.Default is not null));
+
+    /// <summary>Belongs on Home, unless the add-on says otherwise.</summary>
+    public bool IsForHome => IsBrowsable && ShowInHome != false;
 
     /// <summary>Accepts a search term and needs nothing else.</summary>
     public bool IsSearchable =>

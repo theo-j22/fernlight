@@ -25,6 +25,7 @@ SolidCompression=yes
 ; Fernlight may be playing something, so setup asks instead of closing it. See FernlightClosed.
 CloseApplications=no
 OutputDir={#OutputDir}
+ChangesAssociations=yes
 OutputBaseFilename=Fernlight-Setup-{#AppVersion}-x64
 
 [Tasks]
@@ -49,6 +50,40 @@ Source: "mpv\sources\*"; DestDir: "{app}\source\mpv\sources"; Tasks: mpvsource; 
 [Icons]
 Name: "{autoprograms}\Fernlight"; Filename: "{app}\Fernlight.exe"
 Name: "{autodesktop}\Fernlight"; Filename: "{app}\Fernlight.exe"; Tasks: desktopicon
+
+[Registry]
+; Offers Fernlight under Open with and in Windows' list of default apps. It takes no file type away from another app.
+Root: HKCU; Subkey: "Software\Classes\Fernlight.Video"; ValueType: string; ValueData: "Video"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Fernlight.Video\DefaultIcon"; ValueType: string; ValueData: "{app}\Fernlight.exe,0"
+Root: HKCU; Subkey: "Software\Classes\Fernlight.Video\shell\open\command"; ValueType: string; ValueData: """{app}\Fernlight.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Fernlight"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Fernlight\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Fernlight"
+Root: HKCU; Subkey: "Software\Fernlight\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Plays films, series and video files"
+Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Fernlight"; ValueData: "Software\Fernlight\Capabilities"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.mkv\OpenWithProgids"; ValueType: string; ValueName: "Fernlight.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Fernlight\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mkv"; ValueData: "Fernlight.Video"
+Root: HKCU; Subkey: "Software\Classes\.mp4\OpenWithProgids"; ValueType: string; ValueName: "Fernlight.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Fernlight\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mp4"; ValueData: "Fernlight.Video"
+Root: HKCU; Subkey: "Software\Classes\.m4v\OpenWithProgids"; ValueType: string; ValueName: "Fernlight.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Fernlight\Capabilities\FileAssociations"; ValueType: string; ValueName: ".m4v"; ValueData: "Fernlight.Video"
+Root: HKCU; Subkey: "Software\Classes\.webm\OpenWithProgids"; ValueType: string; ValueName: "Fernlight.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Fernlight\Capabilities\FileAssociations"; ValueType: string; ValueName: ".webm"; ValueData: "Fernlight.Video"
+Root: HKCU; Subkey: "Software\Classes\.avi\OpenWithProgids"; ValueType: string; ValueName: "Fernlight.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Fernlight\Capabilities\FileAssociations"; ValueType: string; ValueName: ".avi"; ValueData: "Fernlight.Video"
+Root: HKCU; Subkey: "Software\Classes\.mov\OpenWithProgids"; ValueType: string; ValueName: "Fernlight.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Fernlight\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mov"; ValueData: "Fernlight.Video"
+Root: HKCU; Subkey: "Software\Classes\.ts\OpenWithProgids"; ValueType: string; ValueName: "Fernlight.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Fernlight\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ts"; ValueData: "Fernlight.Video"
+Root: HKCU; Subkey: "Software\Classes\.m2ts\OpenWithProgids"; ValueType: string; ValueName: "Fernlight.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Fernlight\Capabilities\FileAssociations"; ValueType: string; ValueName: ".m2ts"; ValueData: "Fernlight.Video"
+Root: HKCU; Subkey: "Software\Classes\.mpg\OpenWithProgids"; ValueType: string; ValueName: "Fernlight.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Fernlight\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mpg"; ValueData: "Fernlight.Video"
+Root: HKCU; Subkey: "Software\Classes\.mpeg\OpenWithProgids"; ValueType: string; ValueName: "Fernlight.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Fernlight\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mpeg"; ValueData: "Fernlight.Video"
+Root: HKCU; Subkey: "Software\Classes\.wmv\OpenWithProgids"; ValueType: string; ValueName: "Fernlight.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Fernlight\Capabilities\FileAssociations"; ValueType: string; ValueName: ".wmv"; ValueData: "Fernlight.Video"
+Root: HKCU; Subkey: "Software\Classes\.flv\OpenWithProgids"; ValueType: string; ValueName: "Fernlight.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Fernlight\Capabilities\FileAssociations"; ValueType: string; ValueName: ".flv"; ValueData: "Fernlight.Video"
 
 [Run]
 Filename: "{app}\Fernlight.exe"; Description: "Open Fernlight"; Flags: nowait postinstall skipifsilent

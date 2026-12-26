@@ -180,8 +180,14 @@ public sealed partial class HomePage : Page
                 row.Fill(known);
                 view.Visibility = Ui.When(known.Count > 0);
             }
-            catch (SourceException error) { row.Fill([], error.Message); }
-            catch (OperationCanceledException) { row.Fill([], $"{server.Server.Name} took too long to answer."); }
+            catch (SourceException error) { row.Fill([], error.Message, Again); }
+            catch (OperationCanceledException) { row.Fill([], $"{server.Server.Name} took too long to answer.", Again); }
+
+            void Again()
+            {
+                row.ShowLoading();
+                _ = FillAsync(server, library, row, view);
+            }
         }
     }
 
@@ -229,17 +235,31 @@ public sealed partial class HomePage : Page
             await slots.WaitAsync();
             try
             {
-                if (load != _load) return;
-                var page = await App.Services.Client.GetCatalogAsync(p.Source);
-                p.Row.Fill([.. page.Items.Take(ItemsPerRow)], page.Items.Count == 0 ? "Nothing here right now." : null);
+                if (load == _load) await FillAsync(p.Source, p.Row);
             }
-            catch (AddonException error) { p.Row.Fill([], error.Message); }
             finally { slots.Release(); }
         }).ToList();
         await Task.WhenAny(Task.WhenAll(filling.Take(SlideRows)), Task.Delay(SlidesWait));
         if (Rows.All(r => r.Items.Count == 0)) await Task.WhenAll(filling);
         await ShowSlidesAsync(load);
         await Task.WhenAll(filling);
+    }
+
+    private static async Task FillAsync(CatalogRef source, RowModel row)
+    {
+        try
+        {
+            var page = await App.Services.Client.GetCatalogAsync(source);
+            row.Fill([.. page.Items.Take(ItemsPerRow)], page.Items.Count == 0 ? "Nothing here right now." : null);
+        }
+        catch (AddonException error)
+        {
+            row.Fill([], error.Message, retry: () =>
+            {
+                row.ShowLoading();
+                _ = FillAsync(source, row);
+            });
+        }
     }
 
     /// <summary>The slideshow does not wait for all rows.</summary>

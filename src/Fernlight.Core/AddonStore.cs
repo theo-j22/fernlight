@@ -129,7 +129,7 @@ public sealed class AddonStore
         Changed?.Invoke();
     }
 
-    public IReadOnlyList<CatalogRef> HomeCatalogs() => Catalogs(c => c.IsBrowsable);
+    public IReadOnlyList<CatalogRef> HomeCatalogs() => Catalogs(c => c.IsForHome);
 
     public IReadOnlyList<CatalogRef> SearchCatalogs() => Catalogs(c => c.IsSearchable);
 

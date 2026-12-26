@@ -83,8 +83,8 @@ public sealed partial class Slideshow : UserControl
 
     private void Advance()
     {
-        // Nothing moves away from someone who is reading or about to click, or who has turned animations off in Windows.
-        if (_hovered || _byKeyboard || !_inView || !_system.AnimationsEnabled || XamlRoot?.IsHostVisible != true || _slides.Count < 2) return;
+        // Nothing moves away from someone who is reading or about to click, who has turned animations off in Windows, or who is saving energy.
+        if (_hovered || _byKeyboard || !_inView || !_system.AnimationsEnabled || XamlRoot?.IsHostVisible != true || EnergySaver.IsOn || _slides.Count < 2) return;
         Dots.SelectedPageIndex = (_at + 1) % _slides.Count;
     }
 

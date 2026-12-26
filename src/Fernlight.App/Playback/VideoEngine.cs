@@ -43,6 +43,9 @@ public abstract class VideoEngine(DispatcherQueue ui)
     /// <summary>Width by height of the picture as it should look, once known.</summary>
     public abstract double? Shape { get; }
 
+    /// <summary>Zero while it is not known.</summary>
+    public virtual double FramesPerSecond => 0;
+
     /// <summary>The picture goes to the screen in HDR.</summary>
     public virtual bool ShowsHdr => false;
 

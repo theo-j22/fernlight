@@ -25,9 +25,13 @@ public static class Ui
 
     public static string Subtitle(ProgressEntry entry) => entry.Number is null
         ? Left(entry)
-        : entry.PositionMs == 0 && entry.DurationMs == 0 ? $"Next: S{entry.Season ?? 1} E{entry.Number}"
+        : IsNext(entry) ? $"Next: S{entry.Season ?? 1} E{entry.Number}"
         : Join($"S{entry.Season ?? 1} E{entry.Number}", Left(entry));
 
+    /// <summary>An episode that follows one that was watched, and has not been begun.</summary>
+    public static bool IsNext(ProgressEntry entry) => entry is { PositionMs: 0, DurationMs: 0 };
+
     public static string Left(ProgressEntry entry) =>
-        entry.DurationMs > 0 ? $"{Math.Max(1, (entry.DurationMs - entry.PositionMs) / 60_000)} min left" : "";
+        entry.DurationMs <= 0 ? ""
+        : Math.Max(1, (entry.DurationMs - entry.PositionMs) / 60_000) is var minutes && minutes < 60 ? $"{minutes} min left" : $"{minutes / 60} h {minutes % 60} min left";
 }

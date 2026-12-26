@@ -114,6 +114,10 @@ public static class ProgressRules
         };
     }
 
+    /// <summary>The episodes up to and including this one that are out. Specials only count among specials.</summary>
+    public static IReadOnlyList<Episode> UpTo(IReadOnlyList<Episode> episodes, Episode last, DateTimeOffset now) =>
+        [.. episodes.TakeWhile(e => e.Id != last.Id).Append(last).Where(e => (e.Season == 0) == (last.Season == 0) && e.IsReleased(now))];
+
     public static Episode? EpisodeAfter(IReadOnlyList<Episode> episodes, string videoId, DateTimeOffset now)
     {
         var index = episodes.ToList().FindIndex(e => e.Id == videoId);
@@ -189,6 +193,27 @@ public sealed class ProgressStore
     {
         if (watched) Put(Entry(target, now) with { Completed = true });
         else Remove(e => e.Key == target.Key);
+    }
+
+    /// <summary>Marks several episodes at once. The last one counts as watched last.</summary>
+    public void SetWatched(IReadOnlyList<PlaybackTarget> targets, bool watched, DateTimeOffset now)
+    {
+        if (!watched)
+        {
+            var keys = targets.Select(t => t.Key).ToHashSet();
+            Remove(e => keys.Contains(e.Key));
+            return;
+        }
+        var entries = targets.Where(t => Find(t) is not { Completed: true })
+            .Select((t, i) => Entry(t, now.AddMilliseconds(i - targets.Count + 1)) with { Completed = true }).ToList();
+        if (entries.Count == 0) return;
+        lock (_gate)
+        {
+            foreach (var entry in entries) _entries[entry.Key] = entry;
+            _file.Save([.. _entries.Values]);
+        }
+        entries.ForEach(e => Recorded?.Invoke(e));
+        Changed?.Invoke();
     }
 
     /// <summary>Takes a title out of Continue watching. What was watched to the end stays watched.</summary>

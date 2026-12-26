@@ -2,6 +2,8 @@ using System.Text.RegularExpressions;
 
 namespace Fernlight.Core;
 
+public enum SourceOrder { AddonOrder, Quality, Largest, Smallest }
+
 public enum TagGroup { Quality, Picture, Kind, Addon }
 
 /// <summary>A property of a source to filter by.</summary>
@@ -24,6 +26,25 @@ public sealed partial record SourceTag(TagGroup Group, string Name)
         tags.Add(new(TagGroup.Addon, source.AddonName));
         return tags;
     }
+
+    /// <summary>How it is stored in the settings.</summary>
+    public string Key => $"{Group}:{Name}";
+
+    /// <summary>What to put on a source at a glance: its quality and picture.</summary>
+    public bool IsBadge => Group is TagGroup.Quality or TagGroup.Picture;
+
+    /// <summary>The higher the better. Zero if the add-on does not say.</summary>
+    public static int Rank(IReadOnlyList<SourceTag> tags) =>
+        tags.FirstOrDefault(t => t.Group == TagGroup.Quality)?.Name switch { "4K" => 5, "1440p" => 4, "1080p" => 3, "720p" => 2, "SD" => 1, _ => 0 };
+
+    /// <summary>Whether the first source goes before the second. Equals keep the order in which they came.</summary>
+    public static bool GoesBefore(SourceOrder order, (int Rank, long Size) one, (int Rank, long Size) other) => order switch
+    {
+        SourceOrder.Quality => (one.Rank, one.Size).CompareTo((other.Rank, other.Size)) > 0,
+        SourceOrder.Largest => one.Size > other.Size,
+        SourceOrder.Smallest => (one.Size > 0 ? one.Size : long.MaxValue) < (other.Size > 0 ? other.Size : long.MaxValue),
+        _ => false,
+    };
 
     /// <summary>The tags worth offering: those that some of the sources have and others do not.</summary>
     public static IReadOnlyList<(SourceTag Tag, int Count)> Useful(IReadOnlyList<IReadOnlyList<SourceTag>> sources) =>

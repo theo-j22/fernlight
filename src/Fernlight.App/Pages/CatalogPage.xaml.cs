@@ -14,6 +14,7 @@ public sealed partial class CatalogPage : Page
 
     private readonly HashSet<string> _seen = [];
     private readonly Dictionary<SelectorBarItem, Loader> _parts = [];
+    private readonly CancellationTokenSource _closed = new();
     private CancellationTokenSource _leaving = new();
     private Loader? _loader;
     private int? _nextSkip;
@@ -32,7 +33,8 @@ public sealed partial class CatalogPage : Page
             return;
         }
 
-        var folder = (CollectionFolder)e.Parameter;
+        if (e.Parameter is Person person) _ = ShowPersonAsync(person);
+        var folder = e.Parameter is Person who ? Work(who) : (CollectionFolder)e.Parameter;
         Heading.Text = folder.Title;
         await App.Services.Addons.EnsureLoadedAsync();
         if (_leaving.IsCancellationRequested) return;
@@ -48,7 +50,46 @@ public sealed partial class CatalogPage : Page
         else ShowProblem("This folder is empty. You can fill it in Nuvio.");
     }
 
-    protected override void OnNavigatedFrom(NavigationEventArgs e) => _leaving.Cancel();
+    /// <summary>The films and series that someone has been in, as TMDB lists them.</summary>
+    private static CollectionFolder Work(Person person) => new()
+    {
+        Id = $"person:{person.Id}",
+        Title = person.Name,
+        Sources =
+        [
+            new FolderSource { Provider = "tmdb", Title = "Films", TmdbKind = "PERSON", TmdbId = person.Id },
+            new FolderSource { Provider = "tmdb", Title = "Series", TmdbKind = "PERSON", TmdbId = person.Id, IsSeries = true },
+        ],
+    };
+
+    private async Task ShowPersonAsync(Person person)
+    {
+        About.Visibility = Visibility.Visible;
+        Artwork.Show(Portrait, person.Picture, 160);
+        try
+        {
+            var found = await App.Services.Tmdb.GetPersonAsync(person.Id!, _closed.Token);
+            Artwork.Show(Portrait, found.Picture ?? person.Picture, 160, keepCurrent: true);
+            Life.Text = Ui.Join(found.Born is { } born ? $"Born {born:d}" : null, found.Birthplace, found.Died is { } died ? $"Died {died:d}" : null);
+            Life.Visibility = Ui.WhenText(Life.Text);
+            Biography.Text = string.IsNullOrWhiteSpace(found.Text) ? "TMDB has no text about this person." : found.Text.Trim();
+            Biography.IsTextTrimmedChanged += (_, _) => MoreText.Visibility = Ui.When(Biography.IsTextTrimmed);
+        }
+        catch (ServiceException error) { Biography.Text = error.Message; }
+        catch (OperationCanceledException) { }
+    }
+
+    private void MoreText_Click(object sender, RoutedEventArgs e)
+    {
+        Biography.MaxLines = 0;
+        MoreText.Visibility = Visibility.Collapsed;
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        _closed.Cancel();
+        _leaving.Cancel();
+    }
 
     private static (string Name, Loader Loader) Describe(FolderSource source)
     {

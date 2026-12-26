@@ -30,7 +30,7 @@
     <ProjectReference Include="../Fernlight.Core/Fernlight.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Content Update="Assets/Fernlight.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets/*.ico" CopyToOutputDirectory="PreserveNewest" />
     <!-- Not part of the source. See "mpv" in the README. -->
     <Content Include="../../native/mpv/$(Platform)/libmpv-2.dll" Link="mpv/libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../native/mpv/$(Platform)/libmpv-2.dll')" />
   </ItemGroup>

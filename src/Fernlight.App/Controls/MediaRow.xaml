@@ -26,7 +26,10 @@
         </Grid>
 
         <c:Skeleton x:Name="Waiting" Margin="30,0,0,0" Kind="Posters" Visibility="Collapsed" />
-        <TextBlock Margin="36,0" Style="{StaticResource Quiet}" Text="{x:Bind Row.Message, Mode=OneWay}" Visibility="{x:Bind s:Ui.WhenText(Row.Message), Mode=OneWay}" />
+        <StackPanel Margin="36,0" Orientation="Horizontal" Spacing="12" Visibility="{x:Bind s:Ui.WhenText(Row.Message), Mode=OneWay}">
+            <TextBlock VerticalAlignment="Center" Style="{StaticResource Quiet}" Text="{x:Bind Row.Message, Mode=OneWay}" />
+            <Button Click="Retry_Click" Content="Try again" Visibility="{x:Bind s:Ui.When(Row.CanRetry), Mode=OneWay}" />
+        </StackPanel>
 
         <!-- The wheel is left to the page, so scrolling down does not get stuck on a row. -->
         <ScrollView x:Name="Scroller" ContentOrientation="Horizontal" IgnoredInputKinds="MouseWheel" VerticalScrollMode="Disabled" HorizontalScrollBarVisibility="Hidden">

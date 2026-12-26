@@ -7,7 +7,7 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden">
+    <Grid x:Name="Root" AllowDrop="True" DragOver="Root_DragOver" Drop="Root_Drop" KeyboardAcceleratorPlacementMode="Hidden" PreviewKeyDown="Root_PreviewKeyDown">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -68,7 +68,19 @@
                 <NavigationViewItem Content="Open media" Icon="OpenFile" SelectsOnInvoked="False" Tapped="OpenMedia_Tapped" KeyDown="OpenMedia_KeyDown" />
                 <NavigationViewItem Content="Account" Icon="Contact" Tag="account" />
             </NavigationView.FooterMenuItems>
-            <Frame x:Name="Pages" Navigated="Pages_Navigated" NavigationFailed="Pages_NavigationFailed" />
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <InfoBar x:Name="UpdateNotice" Title="A new version is ready" CloseButtonClick="UpdateNotice_CloseButtonClick">
+                    <InfoBar.ActionButton>
+                        <Button Click="Update_Click" Content="Open the download page" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+                <Frame x:Name="Pages" Grid.Row="1" Navigated="Pages_Navigated" NavigationFailed="Pages_NavigationFailed" />
+                <InfoBar x:Name="Notice" Grid.Row="1" MaxWidth="560" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Bottom" Background="{ThemeResource SolidBackgroundFillColorQuarternaryBrush}" />
+            </Grid>
         </NavigationView>
 
         <Border x:Name="PickerHost" Grid.Row="1" />

@@ -59,6 +59,7 @@ public sealed partial class PlayerWindow : Window
         Closed += (_, _) =>
         {
             _closed = true;
+            ScreenRate.Restore();
             // An upright video says nothing about the width that suits others.
             if (_shape >= 1 && _view.Mode == PlayerMode.Full && !IsFullScreen && _frame.State == OverlappedPresenterState.Restored) SaveWidth();
             _view.Leave();
@@ -112,6 +113,7 @@ public sealed partial class PlayerWindow : Window
         if (fullScreen) AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         else
         {
+            ScreenRate.Restore();
             AppWindow.SetPresenter(_frame);
             FitShape();
         }

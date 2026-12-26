@@ -81,6 +81,15 @@ internal sealed class VlcEngine : VideoEngine
         }
     }
 
+    public override double FramesPerSecond
+    {
+        get
+        {
+            using var media = _player.Media;
+            return media?.Tracks.FirstOrDefault(t => t.TrackType == TrackType.Video).Data.Video is { FrameRateNum: > 0, FrameRateDen: > 0 } v ? (double)v.FrameRateNum / v.FrameRateDen : 0;
+        }
+    }
+
     public override double Speed
     {
         get => _player.Rate;
@@ -117,10 +126,8 @@ internal sealed class VlcEngine : VideoEngine
         if (request.SubtitleLanguages.Length > 0) options.Add($":sub-language={request.SubtitleLanguages}");
         if (request.AudioTrack is >= 0 and var audio) options.Add($":audio-track-id={audio}");
         if (request.SubtitleTrack is >= 0 and var subtitle) options.Add($":sub-track-id={subtitle}");
-        if (request.Headers.TryGetValue("User-Agent", out var agent)) options.Add($":http-user-agent={agent}");
-        if (request.Headers.TryGetValue("Referer", out var referrer)) options.Add($":http-referrer={referrer}");
 
-        using var media = new Media(_vlc, new Uri(request.Url), [.. options]);
+        using var media = new Media(_vlc, new Uri(request.Url), VlcOptions.Of(request.Headers, options));
         if (request.AddonSubtitle is { } file) media.AddSlave(MediaSlaveType.Subtitle, 4, file.Url);
         _player.Play(media);
     }

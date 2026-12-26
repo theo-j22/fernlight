@@ -18,8 +18,13 @@ public sealed class SourceRow(StreamSource source, bool saving)
     public StreamSource Source => source;
     public IReadOnlyList<SourceTag> Tags { get; } = SourceTag.Of(source);
     public string Title => source.Name?.ReplaceLineEndings(" ") ?? source.AddonName;
-    public string Facts => Ui.Join(source.AddonName, source.SizeBytes is { } size ? Ui.Size(size) : null, source.FileName);
-    public string Name => Ui.Join(Title, Facts);
+    public string Facts => Ui.Join(source.AddonName, source.FileName);
+    public string Quality => Tags.FirstOrDefault(t => t.Group == TagGroup.Quality)?.Name ?? "";
+    public string Picture => string.Join(", ", Tags.Where(t => t.Group == TagGroup.Picture).Select(t => t.Name));
+    public string Size => source.SizeBytes is > 0 and var size ? Ui.Size(size) : "";
+    public bool HasBadges => Quality.Length + Picture.Length + Size.Length > 0;
+    public (int, long) Weight => (SourceTag.Rank(Tags), source.SizeBytes ?? 0);
+    public string Name => Ui.Join(Title, Quality, Picture, Size, Facts);
     public bool CanSave => !saving && DownloadManager.WhyNot(source) is null;
     public bool CanOpen => saving ? DownloadManager.WhyNot(source) is null : source.Kind is SourceKind.Direct or SourceKind.External || source.Torrent is not null;
     public Symbol Icon => !CanOpen ? Symbol.Cancel : saving ? Symbol.Download : source.Kind == SourceKind.External ? Symbol.Globe : Symbol.Play;
@@ -53,6 +58,8 @@ public sealed partial class SourcesView : UserControl
         InitializeComponent();
         HandPointer.Attach(this);
         _request = request;
+        _order = App.Services.Settings.Current.SourceOrder;
+        Sort.SelectedIndex = (int)_order;
         Loaded += View_Loaded;
     }
 
@@ -63,6 +70,8 @@ public sealed partial class SourcesView : UserControl
 
     internal ObservableCollection<SourceRow> Sources { get; } = [];
 
+    private SourceOrder _order;
+    // In the order in which they came.
     private readonly List<SourceRow> _all = [];
     private readonly HashSet<SourceTag> _chosen = [];
     private readonly Dictionary<SourceTag, ToggleButton> _filters = [];
@@ -113,13 +122,13 @@ public sealed partial class SourcesView : UserControl
         Status.Visibility = Ui.When(problems.Count > 0);
     }
 
-    /// <summary>Keeps each add-on's own order, but lists what can be opened before what cannot.</summary>
+    /// <summary>Lists what can be opened before what cannot.</summary>
     private void Add(IReadOnlyList<StreamSource> streams, int list)
     {
         if (_leaving.IsCancellationRequested) return;
         foreach (var row in streams.Select(s => new SourceRow(s, _request.Save)))
         {
-            Place(_all, row);
+            _all.Add(row);
             if (SourceTag.Fits(row.Tags, _chosen)) Place(Sources, row);
         }
         if (_all.Count > 0 && Waiting.Visibility == Visibility.Visible)
@@ -131,8 +140,31 @@ public sealed partial class SourcesView : UserControl
         ShowFilters();
         if (_picker?.Add(list, streams) is { } found) Start(found);
         else if (_picker is not null && ++_answers == _lists) GiveUp();
+    }
 
-        static void Place(IList<SourceRow> rows, SourceRow row) => rows.Insert(row.CanOpen ? rows.Count(r => r.CanOpen) : rows.Count, row);
+    private void Place(IList<SourceRow> rows, SourceRow row)
+    {
+        var (from, to) = row.CanOpen ? (0, rows.Count(r => r.CanOpen)) : (rows.Count(r => r.CanOpen), rows.Count);
+        var at = from;
+        while (at < to && !SourceTag.GoesBefore(_order, row.Weight, rows[at].Weight)) at++;
+        rows.Insert(at, row);
+    }
+
+    private void Sort_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (Sort.SelectedIndex < 0 || (SourceOrder)Sort.SelectedIndex == _order) return;
+        _order = (SourceOrder)Sort.SelectedIndex;
+        App.Services.Settings.Update(s => s with { SourceOrder = _order });
+        List();
+    }
+
+    private void List()
+    {
+        List<SourceRow> rows = [];
+        foreach (var row in _all.Where(r => SourceTag.Fits(r.Tags, _chosen))) Place(rows, row);
+        Sources.Clear();
+        foreach (var row in rows) Sources.Add(row);
+        NoneLeft.Visibility = Ui.When(Sources.Count == 0 && _all.Count > 0);
     }
 
     /// <summary>A slow add-on does not hold up the others for ever.</summary>
@@ -167,12 +199,20 @@ public sealed partial class SourcesView : UserControl
     private void ShowFilters()
     {
         List<ToggleButton> buttons = [];
+        var remembered = App.Services.Settings.Current.SourceFilters;
+        var before = _chosen.Count;
         foreach (var (tag, count) in SourceTag.Useful([.. _all.Select(r => r.Tags)]))
         {
             if (!_filters.TryGetValue(tag, out var button))
             {
                 button = _filters[tag] = new ToggleButton { MinWidth = 0, Padding = new Thickness(12, 4, 12, 5), CornerRadius = new CornerRadius(16) };
                 button.Click += (_, _) => Filter(tag, button.IsChecked == true);
+                // What was chosen last time is chosen again, if there is something to choose.
+                if (remembered.Contains(tag.Key))
+                {
+                    button.IsChecked = true;
+                    _chosen.Add(tag);
+                }
             }
             button.Content = $"{tag.Name} ({count})";
             buttons.Add(button);
@@ -183,7 +223,8 @@ public sealed partial class SourcesView : UserControl
             foreach (var button in buttons) Filters.Children.Add(button);
         }
         Filters.Visibility = Ui.When(buttons.Count > 0);
-        NoneLeft.Visibility = Ui.When(Sources.Count == 0 && _all.Count > 0);
+        if (_chosen.Count > before) List();
+        else NoneLeft.Visibility = Ui.When(Sources.Count == 0 && _all.Count > 0);
     }
 
     private void Filter(SourceTag tag, bool on)
@@ -194,9 +235,8 @@ public sealed partial class SourcesView : UserControl
         Results.MinHeight = Math.Max(Results.MinHeight, Results.ActualHeight);
         if (on) _chosen.Add(tag);
         else _chosen.Remove(tag);
-        Sources.Clear();
-        foreach (var row in _all.Where(r => SourceTag.Fits(r.Tags, _chosen))) Sources.Add(row);
-        NoneLeft.Visibility = Ui.When(Sources.Count == 0);
+        App.Services.Settings.Update(s => s with { SourceFilters = [.. s.SourceFilters.Where(k => k != tag.Key), .. on ? [tag.Key] : (string[])[]] });
+        List();
     }
 
     private async void Source_Click(object sender, RoutedEventArgs e)

@@ -54,10 +54,20 @@ public sealed record MediaDetails
     public IReadOnlyList<string> Directors { get; init; } = [];
     public IReadOnlyList<string> Cast { get; init; } = [];
     public IReadOnlyList<Episode> Episodes { get; init; } = [];
+    public IReadOnlyList<Trailer> Trailers { get; init; } = [];
 
     /// <summary>Seasons in viewing order, with specials (season 0) last.</summary>
     public IReadOnlyList<int> Seasons =>
         [.. Episodes.Select(e => e.Season ?? 1).Distinct().OrderBy(s => s == 0 ? int.MaxValue : s)];
+}
+
+/// <summary>A trailer at YouTube.</summary>
+public sealed record Trailer(string Name, string YouTubeId)
+{
+    public Uri Page => new($"https://www.youtube.com/watch?v={YouTubeId}");
+
+    /// <summary>Anything else must not end up in an address.</summary>
+    public static bool IsYouTubeId(string? id) => id is { Length: 11 } && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 }
 
 public sealed record SubtitleTrack(string Url, string Language, string? Name = null);

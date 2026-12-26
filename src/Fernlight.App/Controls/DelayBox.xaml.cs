@@ -18,7 +18,7 @@ public sealed partial class DelayBox : UserControl
 
     public event Action? Changed;
 
-    private void Set(int milliseconds)
+    public void Set(int milliseconds)
     {
         Milliseconds = Math.Clamp(milliseconds, -LimitMs, LimitMs);
         Amount.Content = $"{Milliseconds / 1000.0:+0.0;−0.0;0.0} s";

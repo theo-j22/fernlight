@@ -74,6 +74,7 @@ internal sealed unsafe class MpvEngine : VideoEngine
     private double _time, _duration, _bufferedUntil;
     // Pixels, already corrected for the shape of a pixel.
     private double _width, _height;
+    private double _rate;
     private volatile IReadOnlyList<MpvTrack> _tracks = [];
     private volatile IReadOnlyList<Chapter> _chapters = [];
     private double _speed = 1;
@@ -96,7 +97,7 @@ internal sealed unsafe class MpvEngine : VideoEngine
     {
         _surface = surface;
         _style = settings.Subtitles;
-        _upscaling = settings.Upscaling;
+        _upscaling = EnergySaver.IsOn ? Upscaling.Off : settings.Upscaling;
         _mpv = Mpv.mpv_create();
         if (_mpv == 0) throw new InvalidOperationException("mpv could not be created.");
         try
@@ -107,6 +108,8 @@ internal sealed unsafe class MpvEngine : VideoEngine
                 ("d3d11-output-mode", "composition"), ("d3d11-composition-size", Size),
                 ("hwdec", settings.HardwareDecoding ? "auto-safe" : "no"),
                 ("audio-channels", settings.Stereo ? "stereo" : "auto-safe"), ("volume-max", "200"), ("idle", "yes"), ("osd-level", "0"), ("ytdl", "no"),
+                // The receiver decodes these itself, which only works if nothing else uses the sound output.
+                .. settings is { Passthrough: true, Stereo: false } ? [("audio-spdif", "ac3,eac3,dts-hd,truehd"), ("audio-exclusive", "yes")] : ((string, string)[])[],
                 ("sub-auto", "no"), ("audio-client-name", "Fernlight"),
                 .. settings.Subtitles.MpvOptions(),
             ])
@@ -124,7 +127,7 @@ internal sealed unsafe class MpvEngine : VideoEngine
             throw;
         }
 
-        foreach (var name in (string[])["time-pos", "duration", "demuxer-cache-time", "dwidth", "dheight", "osd-width", "osd-height", "video-params/h"]) Mpv.mpv_observe_property(_mpv, 0, name, Mpv.FormatDouble);
+        foreach (var name in (string[])["time-pos", "duration", "demuxer-cache-time", "dwidth", "dheight", "osd-width", "osd-height", "video-params/h", "container-fps"]) Mpv.mpv_observe_property(_mpv, 0, name, Mpv.FormatDouble);
         foreach (var name in (string[])["pause", "paused-for-cache"]) Mpv.mpv_observe_property(_mpv, 0, name, Mpv.FormatFlag);
         foreach (var name in (string[])["track-list", "chapter-list", "sub-text", "current-tracks/sub/codec", "video-out-params/gamma", "video-target-params/gamma"]) Mpv.mpv_observe_property(_mpv, 0, name, Mpv.FormatString);
         surface.Resized += Surface_Resized;
@@ -140,6 +143,8 @@ internal sealed unsafe class MpvEngine : VideoEngine
     public override long? BufferedUntil => Milliseconds(ref _bufferedUntil) is > 0 and var until ? until : null;
 
     public override double? Shape => (Volatile.Read(ref _width), Volatile.Read(ref _height)) is (> 0 and var width, > 0 and var height) ? width / height : null;
+
+    public override double FramesPerSecond => Volatile.Read(ref _rate);
 
     public override bool ShowsHdr => _showsHdr;
 
@@ -321,6 +326,7 @@ internal sealed unsafe class MpvEngine : VideoEngine
                 _sourceHeight = *(double*)property->Data;
                 Upscale();
                 break;
+            case "container-fps": Volatile.Write(ref _rate, known ? *(double*)property->Data : 0); break;
             case "chapter-list" when known: _chapters = Chapter.Parse(Marshal.PtrToStringUTF8(*(nint*)property->Data) ?? "[]"); break;
             case "sub-text": _captionChanged = true; break;
             case "current-tracks/sub/codec": (_subtitleCodec, _captionChanged) = (known ? Marshal.PtrToStringUTF8(*(nint*)property->Data) : null, true); break;

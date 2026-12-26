@@ -459,6 +459,8 @@ public sealed class SyncService
         ["genres"] = new JsonArray(),
         ["addon_base_url"] = null,
         ["added_at"] = entry.SavedAt.ToUnixTimeMilliseconds(),
+        ["status"] = entry.Status is { } status ? LibraryLists.WireName(status) : null,
+        ["status_updated_at"] = entry.StatusAt?.ToUnixTimeMilliseconds(),
     };
 
     private static LibraryEntry? ReadLibrary(JsonObject row) => Text(row, "content_id") is not { } id ? null : new LibraryEntry(new MediaItem
@@ -473,7 +475,11 @@ public sealed class SyncService
         Rating = row["imdb_rating"] is JsonValue v && v.TryGetValue<double>(out var rating)
             ? rating.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) : null,
         Shape = Enum.TryParse<ArtworkShape>(Text(row, "poster_shape"), ignoreCase: true, out var shape) ? shape : ArtworkShape.Poster,
-    }, Time(Number(row, "added_at")));
+    }, Time(Number(row, "added_at")))
+    {
+        Status = LibraryLists.FromWire(Text(row, "status")),
+        StatusAt = Number(row, "status_updated_at") is > 0 and var changed ? Time(changed) : null,
+    };
 
     private static JsonObject ProgressRow(ProgressEntry e) => new()
     {

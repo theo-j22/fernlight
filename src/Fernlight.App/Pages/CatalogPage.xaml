@@ -9,6 +9,20 @@
     <ScrollViewer x:Name="Scroller" ViewChanged="Scroller_ViewChanged">
         <StackPanel Padding="{StaticResource PagePadding}" Spacing="16">
             <TextBlock x:Name="Heading" Style="{StaticResource PageTitle}" />
+            <Grid x:Name="About" ColumnSpacing="24" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition MaxWidth="760" />
+                </Grid.ColumnDefinitions>
+                <Border Width="160" Height="240" VerticalAlignment="Top" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" CornerRadius="{StaticResource OverlayCornerRadius}">
+                    <Image x:Name="Portrait" HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="UniformToFill" />
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="8">
+                    <TextBlock x:Name="Life" Style="{StaticResource Quiet}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="Biography" IsTextSelectionEnabled="True" MaxLines="9" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                    <HyperlinkButton x:Name="MoreText" Padding="0" Click="MoreText_Click" Content="Read all" Visibility="Collapsed" />
+                </StackPanel>
+            </Grid>
             <SelectorBar x:Name="Parts" SelectionChanged="Parts_SelectionChanged" Visibility="Collapsed" />
             <ItemsRepeater ItemsSource="{x:Bind Items}">
                 <ItemsRepeater.Layout>

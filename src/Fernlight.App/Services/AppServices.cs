@@ -26,7 +26,7 @@ public sealed class AppServices
         Sync.StatusChanged += () => _ = Connected.PullAsync();
         Resolver = new SourceResolver(ServiceHttp, () => Connected.Current, () => Settings.Current.AllowTorrents, () => Settings.Current.UseDebrid);
         Skips = new SkipTimes(ServiceHttp);
-        Ratings = new Ratings(ServiceHttp, () => Connected.Current);
+        Ratings = new Ratings(ServiceHttp, () => Connected.Current, () => Settings.Current.RatingSites);
         Tmdb = new Tmdb(ServiceHttp, () => Connected.Current);
         Trakt = new TraktClient(ServiceHttp, new Vault<Dictionary<string, TraktLink>>(Path.Combine(DataFolder, "trakt.bin"), StoredJson.Default.DictionaryStringTraktLink), () => Owner);
         Calendar = new EpisodeCalendar((item, ct) => Addons.GetDetailsAsync(item, ct));
@@ -36,6 +36,11 @@ public sealed class AppServices
         Sync.StatusChanged += () => _ = Task.Run(() => Plugins.RefreshAsync());
         Addons.PluginSources = Plugins.SourcesFor;
         Addons.CheckSources = Resolver.MarkAsync;
+        Library.Edited += (entry, added) =>
+        {
+            if (added && entry.Status is null) _ = PlaceInListAsync(entry.Item);
+        };
+        Progress.Recorded += entry => _ = PlaceInListAsync(entry.Item);
         Downloads = new DownloadManager(DataFolder, StreamHttp, new DownloadHelp
         {
             Folder = () => DownloadFolder,
@@ -47,6 +52,8 @@ public sealed class AppServices
     /// <remarks>FERNLIGHT_DATA names another folder, so that a test does not touch the user's own data.</remarks>
     public static string DataFolder { get; } = Environment.GetEnvironmentVariable("FERNLIGHT_DATA") is { Length: > 0 } other ? other :
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Fernlight");
+
+    public static string Version { get; } = typeof(AppServices).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
     /// <summary>Holds a torrent's video while it plays.</summary>
     public static string TorrentFolder { get; } = Path.Combine(DataFolder, "torrents");
@@ -95,6 +102,37 @@ public sealed class AppServices
         catch (AddonException) { return null; }
     }
 
+    private readonly HashSet<string> _placing = [];
+
+    /// <summary>Moves a title of the library to the list it belongs in now that something was watched.</summary>
+    private async Task PlaceInListAsync(MediaItem item)
+    {
+        if (!Library.Contains(item)) return;
+        lock (_placing)
+            if (!_placing.Add(item.Key)) return;
+        // Marking a season comes as many changes at once.
+        await Task.Delay(500).ConfigureAwait(false);
+        lock (_placing) _placing.Remove(item.Key);
+
+        var progress = Progress.For(item);
+        var all = false;
+        if (item.Type == "series" && progress.MaxBy(p => p.UpdatedAt) is { Completed: true })
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            try
+            {
+                await Addons.EnsureLoadedAsync().ConfigureAwait(false);
+                all = LibraryLists.AllWatched((await Addons.GetDetailsAsync(item, limit.Token).ConfigureAwait(false))?.Episodes ?? [], progress, DateTimeOffset.Now);
+            }
+            catch (Exception error) when (error is AddonException or OperationCanceledException) { }
+        }
+        try
+        {
+            if (Library.Find(item) is { } entry && LibraryLists.After(entry, progress, all) is var (status, at)) Library.SetStatus(entry.Item, status, at);
+        }
+        catch (IOException error) { Log.Write(error); }
+    }
+
     public ImageCache Images { get; }
     /// <summary>Talks to TVs on the home network.</summary>
     public HttpClient CastHttp { get; }
@@ -119,7 +157,7 @@ public sealed class AppServices
     private static HttpClient CreateServiceHttp()
     {
         var client = new HttpClient();
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Fernlight/0.5");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Fernlight/0.6");
         return client;
     }
 }

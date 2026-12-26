@@ -62,6 +62,7 @@ public sealed partial class DetailsPage : Page
         Show(new MediaDetails { Item = _item });
         App.Shell.PlayerLeft += Shell_PlayerLeft;
         App.Services.Downloads.Changed += Downloads_Changed;
+        App.Services.Library.Changed += Library_Changed;
         _fromCard = PosterMotion.Arrive(PosterFrame);
         SaveButton.IsEnabled = PlayButton.IsEnabled = PinnedPlay.IsEnabled = false;
 
@@ -75,6 +76,7 @@ public sealed partial class DetailsPage : Page
         catch (OperationCanceledException) { return; }
 
         Waiting.Visibility = EpisodesWaiting.Visibility = Visibility.Collapsed;
+        ShowTrailers(_details!.Trailers);
         _ = ShowRelatedAsync();
         _ = ShowMoreAsync();
         AskButton.Visibility = Ui.When(App.Services.Settings.Current is { SourceMode: not SourceMode.Ask } or { ReuseHours: > 0 });
@@ -91,7 +93,11 @@ public sealed partial class DetailsPage : Page
         _leaving.Cancel();
         App.Shell.PlayerLeft -= Shell_PlayerLeft;
         App.Services.Downloads.Changed -= Downloads_Changed;
+        App.Services.Library.Changed -= Library_Changed;
     }
+
+    /// <summary>Its list can also change by itself, once something was watched.</summary>
+    private void Library_Changed() => DispatcherQueue.TryEnqueue(ShowSaved);
 
     private void Downloads_Changed() => DispatcherQueue.TryEnqueue(() =>
     {
@@ -214,6 +220,7 @@ public sealed partial class DetailsPage : Page
             var more = await App.Services.Tmdb.GetAsync(_item, _leaving.Token);
             Scores.Text = Ui.Join([more?.AgeRating, .. (await ratings).Select(r => $"{r.Site} {r.Value}")]);
             Scores.Visibility = Ui.WhenText(Scores.Text);
+            ShowTrailers(more?.Trailers ?? []);
             foreach (var person in more?.Cast ?? []) CastRow.Add(Portrait(person));
             CastRow.Visibility = Ui.When(more?.Cast.Count > 0);
             if (more?.Similar is not { Count: > 0 } similar) return;
@@ -225,14 +232,14 @@ public sealed partial class DetailsPage : Page
         catch (OperationCanceledException) { }
     }
 
-    private static StackPanel Portrait(Person person)
+    private static FrameworkElement Portrait(Person person)
     {
         var picture = new Image { Stretch = Microsoft.UI.Xaml.Media.Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         Artwork.Show(picture, person.Picture, 96);
         var frame = new Border { Width = 88, Height = 88, CornerRadius = new CornerRadius(44), HorizontalAlignment = HorizontalAlignment.Center, Child = picture };
         frame.Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardBackgroundFillColorSecondaryBrush"];
         var quiet = (Style)Application.Current.Resources["Quiet"];
-        return new StackPanel
+        var card = new StackPanel
         {
             Width = 108,
             Spacing = 4,
@@ -243,6 +250,11 @@ public sealed partial class DetailsPage : Page
                 new TextBlock { Text = person.Role ?? "", Style = quiet, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis },
             },
         };
+        if (person.Id is null) return card;
+        var button = new Button { Content = card, Style = Ui.Style("BareButton"), VerticalAlignment = VerticalAlignment.Top };
+        AutomationProperties.SetName(button, Ui.Join(person.Name, person.Role));
+        button.Click += (_, _) => App.Shell.ShowPerson(person);
+        return button;
     }
 
     /// <summary>Other titles of the same genre, if an add-on can list them.</summary>
@@ -348,9 +360,10 @@ public sealed partial class DetailsPage : Page
 
     private void ShowSaved()
     {
-        var saved = App.Services.Library.Contains(_item);
+        var entry = App.Services.Library.Find(_item);
+        var saved = entry is not null;
         Saved.IsChecked = saved;
-        (SavedIcon.Glyph, SavedLabel.Text) = saved ? ("\uE73E", "In library") : ("\uE710", "Add to library");
+        (SavedIcon.Glyph, SavedLabel.Text) = saved ? ("\uE73E", entry?.Status is { } status ? LibraryLists.Name(status) : "In library") : ("\uE710", "Add to library");
         AutomationProperties.SetName(Saved, SavedLabel.Text);
     }
 
@@ -402,16 +415,72 @@ public sealed partial class DetailsPage : Page
     private void Watched_Click(object sender, RoutedEventArgs e)
     {
         var row = (EpisodeRow)((MenuFlyoutItem)sender).Tag;
-        Progress.SetWatched(Target(row.Episode), !row.IsWatched, DateTimeOffset.Now);
-        if (!row.IsWatched) App.Services.Trakt.AddToHistory(Target(row.Episode));
+        Mark([row.Episode], !row.IsWatched);
+    }
+
+    private void UpTo_Click(object sender, RoutedEventArgs e) =>
+        Mark(ProgressRules.UpTo(_details!.Episodes, ((EpisodeRow)((MenuFlyoutItem)sender).Tag).Episode, DateTimeOffset.Now), true);
+
+    private void Mark(IEnumerable<Episode> episodes, bool watched)
+    {
+        TitleActions.Mark([.. episodes.Where(e => e.IsReleased(DateTimeOffset.Now)).Select(e => Target(e))], watched);
         ShowEpisodes();
         ShowPlayLabel();
     }
 
+    private void MarkMenu_Opening(object? sender, object e)
+    {
+        MarkMenu.Items.Clear();
+        if (_details is not { } details) return;
+        var item = LibraryItem();
+        foreach (var choice in TitleActions.Lists(item)) MarkMenu.Items.Add(choice);
+        MarkMenu.Items.Add(new MenuFlyoutSeparator());
+        if (details.Episodes.Count == 0)
+        {
+            var watched = Progress.Find(Target()) is { Completed: true };
+            Add(watched ? "Mark as not watched" : "Mark as watched", watched ? "\uE711" : "\uE73E", () =>
+            {
+                TitleActions.Mark([Target()], !watched);
+                ShowPlayLabel();
+            });
+            return;
+        }
+        var season = details.Episodes.Where(x => (x.Season ?? 1) == _season).ToList();
+        var name = _season == 0 ? "specials" : $"season {_season}";
+        Add($"Mark {name} as watched", "\uE73E", () => Mark(season, true));
+        Add($"Mark {name} as not watched", "\uE711", () => Mark(season, false));
+        Add("Mark all episodes as watched", "\uE73E", () => Mark(details.Episodes.Where(x => x.Season != 0), true));
+        Add("Mark all episodes as not watched", "\uE711", () => Mark(details.Episodes, false));
+
+        void Add(string text, string glyph, Action choose) => MarkMenu.Items.Add(TitleActions.Item(text, glyph, choose));
+    }
+
+    /// <summary>Trailers play on YouTube's own page, because YouTube does not let other apps play them directly.</summary>
+    private void ShowTrailers(IReadOnlyList<Trailer> trailers)
+    {
+        if (trailers.Count == 0 || TrailerButton.Visibility == Visibility.Visible) return;
+        TrailerButton.Visibility = Visibility.Visible;
+        if (trailers.Count == 1)
+        {
+            TrailerButton.Click += (_, _) => Watch(trailers[0]);
+            return;
+        }
+        var menu = new MenuFlyout();
+        foreach (var trailer in trailers) menu.Items.Add(TitleActions.Item(trailer.Name, "\uE8B2", () => Watch(trailer)));
+        TrailerButton.Flyout = menu;
+
+        static async void Watch(Trailer trailer) => await Windows.System.Launcher.LaunchUriAsync(trailer.Page);
+    }
+
     private void Saved_Click(object sender, RoutedEventArgs e)
     {
-        var known = _details!.Item;
-        App.Services.Library.Toggle(known with { Id = _item.Id, Type = _item.Type, Poster = known.Poster ?? _item.Poster }, DateTimeOffset.Now);
+        App.Services.Library.Toggle(LibraryItem(), DateTimeOffset.Now);
         ShowSaved();
+    }
+
+    private MediaItem LibraryItem()
+    {
+        var known = _details!.Item;
+        return known with { Id = _item.Id, Type = _item.Type, Poster = known.Poster ?? _item.Poster };
     }
 }

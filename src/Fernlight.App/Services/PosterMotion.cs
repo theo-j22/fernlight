@@ -16,7 +16,7 @@ internal static class PosterMotion
     private static readonly UISettings Windows = new();
     private static WeakReference<PosterCard>? _opened;
     private static string? _returningKey;
-    private static bool _returningHome;
+    private static bool _returningKept;
 
     /// <summary>Follows the Windows setting for animation effects.</summary>
     public static bool Enabled => Windows.AnimationsEnabled;
@@ -34,7 +34,7 @@ internal static class PosterMotion
     public static void Return(MediaItem item, UIElement poster, Type destination)
     {
         if (!Enabled) return;
-        (_returningKey, _returningHome) = (item.Key, destination == typeof(HomePage));
+        (_returningKey, _returningKept) = (item.Key, destination == typeof(HomePage) || destination == typeof(SearchPage));
         var animation = ConnectedAnimationService.GetForCurrentView().PrepareToAnimate(Returning, poster);
         animation.Configuration = new DirectConnectedAnimationConfiguration();
         _ = GiveUpAsync();
@@ -52,8 +52,8 @@ internal static class PosterMotion
     public static void Land(PosterCard card, MediaItem item, UIElement art)
     {
         if (_returningKey != item.Key) return;
-        // Home keeps its cards, and may show a title in several rows. Other pages make new cards.
-        if (_returningHome && !(_opened?.TryGetTarget(out var opened) == true && ReferenceEquals(opened, card))) return;
+        // Home and the search keep their cards, and may show a title in several rows. Other pages make new cards.
+        if (_returningKept && !(_opened?.TryGetTarget(out var opened) == true && ReferenceEquals(opened, card))) return;
         _returningKey = null;
         ConnectedAnimationService.GetForCurrentView().GetAnimation(Returning)?.TryStart(art);
     }

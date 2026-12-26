@@ -80,7 +80,7 @@ public class FollowTests
             return Task.FromResult<MediaDetails?>(new MediaDetails
             {
                 Item = item,
-                Episodes = [Out(item.Id, 200), Out(item.Id, 3), Out(item.Id, -2), Out(item.Id, -20), new Episode { Id = "undated", Title = "" }],
+                Episodes = [Out(item.Id, 200), Out(item.Id, 3), Out(item.Id, -2), Out(item.Id, -100), new Episode { Id = "undated", Title = "" }],
             });
         });
         var (episodes, failed) = await calendar.GetAsync([Series("a"), Series("bad")], default);

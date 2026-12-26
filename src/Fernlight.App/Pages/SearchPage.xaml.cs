@@ -9,7 +9,9 @@ namespace Fernlight.App.Pages;
 
 public sealed partial class SearchPage : Page
 {
-    private readonly CancellationTokenSource _leaving = new();
+    private readonly List<RowModel> _found = [];
+    private CancellationTokenSource _search = new();
+    private string? _query, _answer;
 
     public SearchPage() => InitializeComponent();
 
@@ -18,10 +20,21 @@ public sealed partial class SearchPage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         var query = (string)e.Parameter;
+        // Coming back from a title finds the results as they were.
+        if (query == _query && e.NavigationMode != NavigationMode.New) return;
+        _search.Cancel();
+        var search = _search = new CancellationTokenSource();
+        (_query, _answer) = (query, null);
+        _found.Clear();
+        Rows.Clear();
+        Kinds.SelectedItem = All;
+        Waiting.Visibility = Visibility.Visible;
         Heading.Text = $"Results for “{query}”";
+        Status.Visibility = Visibility.Visible;
         Status.Text = "Asking your add-ons…";
         await App.Services.Addons.EnsureLoadedAsync();
 
+        if (search.IsCancellationRequested) return;
         var catalogs = App.Services.Addons.SearchCatalogs();
         if (catalogs.Count == 0)
         {
@@ -35,20 +48,41 @@ public sealed partial class SearchPage : Page
         {
             try
             {
-                var page = await App.Services.Client.GetCatalogAsync(catalog, search: query, ct: _leaving.Token);
-                if (page.Items.Count == 0) return;
-                var row = new RowModel(catalog.Title, catalog.Addon.DisplayName);
+                var page = await App.Services.Client.GetCatalogAsync(catalog, search: query, ct: search.Token);
+                if (page.Items.Count == 0 || search.IsCancellationRequested) return;
+                var row = new RowModel(catalog.Title, catalog.Addon.DisplayName, type: catalog.Catalog.Type);
                 row.Fill(page.Items);
-                Rows.Add(row);
+                _found.Add(row);
+                if (Fits(row)) Rows.Add(row);
             }
             catch (AddonException) { failures++; }
             catch (OperationCanceledException) { }
         }));
 
+        if (search.IsCancellationRequested) return;
         Waiting.Visibility = Visibility.Collapsed;
         var unanswered = failures switch { 0 => "", 1 => "1 catalogue did not answer.", _ => $"{failures} catalogues did not answer." };
-        Status.Text = Rows.Count == 0 ? $"Nothing found. {unanswered}".Trim() : unanswered;
+        _answer = unanswered;
+        ShowStatus();
     }
 
-    protected override void OnNavigatedFrom(NavigationEventArgs e) => _leaving.Cancel();
+    private bool Fits(RowModel row) => ReferenceEquals(Kinds.SelectedItem, All)
+        || row.Type == (ReferenceEquals(Kinds.SelectedItem, Films) ? "movie" : "series");
+
+    private void Kinds_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        // Fires while the page is still being built.
+        if (Status is null) return;
+        Rows.Clear();
+        foreach (var row in _found.Where(Fits)) Rows.Add(row);
+        ShowStatus();
+    }
+
+    /// <summary>Before all add-ons have answered there is nothing to say yet.</summary>
+    private void ShowStatus()
+    {
+        if (_answer is null) return;
+        Status.Text = Rows.Count == 0 ? $"{(_found.Count == 0 ? "Nothing found." : "Nothing found of this kind.")} {_answer}".Trim() : _answer;
+        Status.Visibility = Services.Ui.WhenText(Status.Text);
+    }
 }

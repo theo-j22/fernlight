@@ -8,7 +8,8 @@ its problems there. Its name, icon and look are its own. Its code is written in 
 [NuvioDesktop](https://github.com/NuvioMedia/NuvioDesktop), see [Licence](#licence).
 
 This is an early version. Not tried yet with the real thing: torrents from other people, casting to a TV or Chromecast,
-debrid services, media servers, Trakt, and HDR output on an HDR screen. The ARM64 version has never been run.
+debrid services, media servers, Trakt, and HDR output on an HDR screen. What version 0.6 added has
+only been tried on one PC. The ARM64 version has never been run.
 
 ## Build and run
 
@@ -118,14 +119,14 @@ comes back when you sign out.
 
 ## Compared with Nuvio Desktop
 
-| Feature | Fernlight 0.5 |
+| Feature | Fernlight 0.6 |
 | --- | --- |
 | Add-ons: install, turn off, remove, refresh | Yes |
-| Home rows from add-on catalogues, See all with paging | Yes |
+| Home rows from add-on catalogues, See all with paging | Yes. Follows an add-on that keeps a catalogue off Home, and rows that fail can be tried again |
 | Continue watching | Yes |
-| Search across add-ons | Yes |
-| Title details, seasons and episodes, watched marks | Yes |
-| Library | Yes |
+| Search across add-ons | Yes, all, films or series |
+| Title details, seasons and episodes, watched marks | Yes, for an episode, a season, everything up to an episode, or a whole title |
+| Library | Yes, with the lists Watching, Plan to watch, On hold, Completed and Dropped, search and five ways to sort |
 | Direct http(s) sources, and links that open in the browser | Yes |
 | Resume, audio and subtitle tracks, add-on subtitles, speed, picture fit, full screen | Yes |
 | Subtitle size, font, colours, outline, background and position; subtitle and audio delay; volume boost | Yes. Styled (ASS) subtitles keep their own look. Round background corners need mpv |
@@ -134,7 +135,7 @@ comes back when you sign out.
 | Cast to Chromecast | Yes, through LibVLC |
 | Cast to smart TVs over UPnP (DLNA) | Yes, without subtitles. The TV must support the video's format |
 | Profile choice at startup, which can be remembered | Yes. A profile with a PIN always asks |
-| Next episode | Offered at the end. Can start by itself, and asks after three whether you are still watching |
+| Next episode | Offered during the credits and at the end. The player also lists all episodes. Can start by itself, and asks after three whether you are still watching |
 | Choice between VLC and mpv | Yes. Chromecast always uses VLC |
 | Downloaded part shown in the progress bar | Only with mpv, because LibVLC does not report it |
 | Sources that need special request headers | All with mpv. Only User-Agent and Referer with VLC |
@@ -149,31 +150,38 @@ comes back when you sign out.
 | Plex, Jellyfin and Emby servers | Yes, connected on the Account page or in the Nuvio account: as sources for titles with a matching IMDb or TMDB id, and as rows on Home. Plays the original file, never a conversion, and does not send progress to the server |
 | Silo servers | No |
 | TMDB cast pictures, age rating and similar titles; MDBList ratings | Yes, with a key from the Account page or the Nuvio account |
-| People pages, trailers | No |
+| People pages, trailers | Yes. People need a TMDB key. Trailers open on YouTube in the browser |
 | Home rows: hide, rename, reorder. Poster size, corners and titles | Yes |
 | Next episodes in Continue watching | Yes |
 | Slideshow at the top of Home | Yes, with titles from your catalogues. Can be turned off. Without trailers, and the catalogues for it cannot be chosen |
 | Collections from the Nuvio account | Yes, on Home, to look at only. Trakt lists in them need Trakt to be connected |
 | Catalogue genre filters, hero banner | No |
-| Filter sources by quality, HDR, kind and add-on | Yes |
+| Filter and sort sources by quality, HDR, size, kind and add-on | Yes, remembered from one title to the next |
 | Automatic source choice: the first one or by words, with a time limit; last source again | Yes, if turned on. Words instead of regular expressions |
-| Source badges | No |
-| Chapters, and skipping intro, recap and credits | Yes, from IntroDB, which can be turned off, and from the video's own chapters. AniSkip and Anime-Skip are not used |
+| Source badges | Quality, HDR and size. Not those of a debrid provider |
+| Chapters, and skipping intro, recap and credits | Yes, from IntroDB, which can be turned off, and from the video's own chapters. Intros and recaps can be skipped by themselves. AniSkip and Anime-Skip are not used |
 | Hide sound descriptions in subtitles, mix down to stereo | Only with mpv |
 | Hold the mouse to speed up, title and description on pause, blurred pictures of unwatched episodes, recent searches | Yes |
 | Accent colours and a black theme | Yes |
 | Keep running next to the clock | Yes |
-| Subtitle and audio auto-sync, imported subtitle fonts | No |
-| External player | Yes, one of your choice. Without progress, torrents or special headers |
-| Media keys | No |
+| Subtitle auto-sync | Yes, for separate subtitle files, by comparing them with four minutes of the sound |
+| Audio auto-sync, imported subtitle fonts | No |
+| Pictures and chapter marks on the timeline | Yes. Pictures are read over a second connection, and not for torrents |
+| External player | Yes, one of your choice. VLC and mpv report progress while Fernlight runs. Without torrents or special headers |
+| Media keys, taskbar buttons, jump list, notifications with buttons | Yes |
+| Game controller | Yes, which can be turned off |
+| Open videos from Explorer, drop videos and subtitles on the window | Yes. The installer adds Fernlight to Open with |
+| Refresh rate of the screen that suits the video | Yes, in full screen, if turned on |
+| Surround sound passed on to a receiver | Only with mpv, if turned on |
 | Downloads for offline use | Yes, two at a time, with subtitles. Go on after a restart. Not for HLS or DASH streams |
-| Calendar of new episodes | Yes, for series in the library or watched in the last three months |
+| Calendar of new episodes | Yes, as a list or by month, for series in the library or watched in the last three months. Notifications while Fernlight runs |
 | Plugins | Yes, those of the Nuvio profile and others by address. Without their own settings pages. See above |
 | Watch party | No |
 | RTX or Intel upscaling | Only with mpv, if the driver offers it |
 | HDR output | Only with mpv, on a screen with HDR turned on in Windows. Dolby Vision is shown as HDR10 |
 | RTX HDR | No |
-| App updates, translations | No |
+| App updates | Says when there is a newer release on GitHub, which can be turned off. Does not install it |
+| Translations | No |
 
 ## Licence
 

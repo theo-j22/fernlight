@@ -49,6 +49,8 @@ public static partial class AddonParser
             Logo = Text(meta, "logo"),
             TmdbId = (meta.TryGetProperty("moviedb_id", out var tmdb) ? Scalar(tmdb) : null) is { } number && number.All(char.IsAsciiDigit) ? number : null,
             DefaultVideoId = Object(meta, "behaviorHints") is { } hints ? Text(hints, "defaultVideoId") : null,
+            Trailers = [.. Array(meta, "trailerStreams").Select(t => Text(t, "ytId")).Concat(Array(meta, "trailers").Select(t => Text(t, "source") ?? Text(t, "ytId")))
+                .Where(Trailer.IsYouTubeId).Distinct().Select((id, index) => new Trailer(index == 0 ? "Trailer" : $"Trailer {index + 1}", id!))],
             Genres = Names(meta, "genres", "genre"),
             Directors = Names(meta, "director", "directors"),
             Cast = Names(meta, "cast"),
@@ -87,7 +89,7 @@ public static partial class AddonParser
         if (Text(e, "type") is not { } type || Text(e, "id") is not { } id) return null;
         var extra = Array(e, "extra")
             .Where(x => Text(x, "name") is not null)
-            .Select(x => new CatalogExtra(Text(x, "name")!, Flag(x, "isRequired"), Strings(x, "options")))
+            .Select(x => new CatalogExtra(Text(x, "name")!, Flag(x, "isRequired"), Strings(x, "options")) { Default = Text(x, "default") })
             .ToList();
 
         // Older manifests list the same information as plain names.
@@ -96,7 +98,10 @@ public static partial class AddonParser
             var required = Strings(e, "extraRequired");
             extra = [.. Strings(e, "extraSupported").Union(required).Select(n => new CatalogExtra(n, required.Contains(n), []))];
         }
-        return new AddonCatalog(type, id, Text(e, "name") ?? id, extra);
+        return new AddonCatalog(type, id, Text(e, "name") ?? id, extra)
+        {
+            ShowInHome = e.TryGetProperty("showInHome", out var shown) ? shown.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null } : null,
+        };
     }
 
     private static MediaItem? Item(JsonElement e)

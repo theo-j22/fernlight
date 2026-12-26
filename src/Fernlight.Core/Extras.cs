@@ -52,7 +52,7 @@ public sealed class SkipTimes(HttpClient http)
 public sealed record Score(string Site, string Value);
 
 /// <summary>Ratings from several sites, with the user's MDBList key.</summary>
-public sealed class Ratings(HttpClient http, Func<Connections> connections)
+public sealed class Ratings(HttpClient http, Func<Connections> connections, Func<IReadOnlyList<string>>? order = null)
 {
     private static readonly (string Source, string Site, Func<double, string> Show)[] Sites =
     [
@@ -67,24 +67,34 @@ public sealed class Ratings(HttpClient http, Func<Connections> connections)
         try
         {
             var url = $"https://api.mdblist.com/imdb/{(item.Type == "movie" ? "movie" : "show")}/{Uri.EscapeDataString(item.Id.Split(':')[0])}/?apikey={Uri.EscapeDataString(key)}";
-            return Read(await ServiceHttp.ReadAsync(http, "MDBList", new HttpRequestMessage(HttpMethod.Get, url), ct).ConfigureAwait(false));
+            return Read(await ServiceHttp.ReadAsync(http, "MDBList", new HttpRequestMessage(HttpMethod.Get, url), ct).ConfigureAwait(false), order?.Invoke() ?? []);
         }
         catch (ServiceException) { return []; }
     }
 
-    internal static IReadOnlyList<Score> Read(JsonElement body)
+    /// <summary>The sites that can be shown, by MDBList's name for them.</summary>
+    public static IReadOnlyList<(string Source, string Site)> Known { get; } = [.. Sites.Select(s => (s.Source, s.Site))];
+
+    internal static IReadOnlyList<Score> Read(JsonElement body, IReadOnlyList<string>? order = null)
     {
+        var sites = order is { Count: > 0 } ? order.Select(o => Sites.FirstOrDefault(s => s.Source == o)).Where(s => s.Source is not null) : Sites;
         var values = body.List("ratings").Where(r => r.Text("source") is not null && r.Number("value") is > 0)
             .GroupBy(r => r.Text("source")!).ToDictionary(g => g.Key, g => g.First().Number("value")!.Value);
-        return [.. Sites.Where(s => values.ContainsKey(s.Source)).Select(s => new Score(s.Site, s.Show(values[s.Source])))];
+        return [.. sites.Where(s => values.ContainsKey(s.Source)).Select(s => new Score(s.Site, s.Show(values[s.Source])))];
     }
 
     private static string Text(double value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
 }
 
-public sealed record Person(string Name, string? Role, string? Picture);
+public sealed record Person(string Name, string? Role, string? Picture)
+{
+    /// <summary>Their number at TMDB.</summary>
+    public string? Id { get; init; }
+}
 
-public sealed record MoreDetails(string? AgeRating, string? Tagline, IReadOnlyList<Person> Cast, IReadOnlyList<MediaItem> Similar);
+public sealed record Biography(string Name, string? Picture, string? Text, DateOnly? Born, DateOnly? Died, string? Birthplace);
+
+public sealed record MoreDetails(string? AgeRating, string? Tagline, IReadOnlyList<Person> Cast, IReadOnlyList<MediaItem> Similar, IReadOnlyList<Trailer> Trailers);
 
 /// <summary>Cast pictures, age rating and similar titles from TMDB, with the user's key.</summary>
 public sealed class Tmdb(HttpClient http, Func<Connections> connections)
@@ -99,10 +109,10 @@ public sealed class Tmdb(HttpClient http, Func<Connections> connections)
         try
         {
             if (await IdAsync(item.Id, kind, ct).ConfigureAwait(false) is not { } id) return null;
-            var extra = kind == "movie" ? "credits,recommendations,release_dates" : "aggregate_credits,recommendations,content_ratings";
+            var extra = kind == "movie" ? "credits,recommendations,release_dates,videos" : "aggregate_credits,recommendations,content_ratings,videos";
             var body = await ReadAsync($"/{kind}/{id}?append_to_response={extra}", ct).ConfigureAwait(false);
             var similar = await Task.WhenAll(body.At("recommendations").List("results").Take(SimilarLimit).Select(r => ItemAsync(r, kind, ct))).ConfigureAwait(false);
-            return new MoreDetails(Age(body, RegionInfo.CurrentRegion.TwoLetterISORegionName), body.Text("tagline"), Cast(body), [.. similar.OfType<MediaItem>()]);
+            return new MoreDetails(Age(body, RegionInfo.CurrentRegion.TwoLetterISORegionName), body.Text("tagline"), Cast(body), [.. similar.OfType<MediaItem>()], Trailers(body));
         }
         catch (ServiceException) { return null; }
     }
@@ -197,10 +207,29 @@ public sealed class Tmdb(HttpClient http, Func<Connections> connections)
         catch (ServiceException) { return null; }
     }
 
+    /// <summary>Official trailers first, then teasers.</summary>
+    internal static IReadOnlyList<Trailer> Trailers(JsonElement body) =>
+    [
+        .. body.At("videos").List("results").Where(v => v.Text("site") == "YouTube" && v.Text("type") is "Trailer" or "Teaser" && Trailer.IsYouTubeId(v.Text("key")))
+            .OrderBy(v => v.Text("type") == "Trailer" ? 0 : 1).ThenBy(v => v.At("official").ValueKind == JsonValueKind.True ? 0 : 1)
+            .Take(6).Select(v => new Trailer(v.Text("name") ?? "Trailer", v.Text("key")!)),
+    ];
+
+    /// <summary>Who someone in the cast is.</summary>
+    /// <exception cref="ServiceException"/>
+    public async Task<Biography> GetPersonAsync(string id, CancellationToken ct)
+    {
+        var body = await ReadAsync($"/person/{Uri.EscapeDataString(id)}", ct).ConfigureAwait(false);
+        return new Biography(body.Text("name") ?? "", body.Text("profile_path") is { } picture ? $"{Pictures}/h632{picture}" : null, body.Text("biography"),
+            Day("birthday"), Day("deathday"), body.Text("place_of_birth"));
+
+        DateOnly? Day(string name) => DateOnly.TryParseExact(body.Text(name), "yyyy-MM-dd", out var day) ? day : null;
+    }
+
     internal static IReadOnlyList<Person> Cast(JsonElement body) =>
     [
         .. body.At("credits").List("cast").Concat(body.At("aggregate_credits").List("cast")).Where(p => p.Text("name") is not null).Take(20)
-            .Select(p => new Person(p.Text("name")!, p.Text("character") ?? p.List("roles").FirstOrDefault().Text("character"), p.Text("profile_path") is { } picture ? $"{Pictures}/w185{picture}" : null)),
+            .Select(p => new Person(p.Text("name")!, p.Text("character") ?? p.List("roles").FirstOrDefault().Text("character"), p.Text("profile_path") is { } picture ? $"{Pictures}/w185{picture}" : null) { Id = p.Text("id") }),
     ];
 
     /// <summary>In the user's own country, or else in the United States, which has one for almost everything.</summary>

@@ -30,7 +30,15 @@ public sealed class JsonFile<T>(string path) where T : class, new()
     }
 }
 
-public sealed record LibraryEntry(MediaItem Item, DateTimeOffset SavedAt);
+public sealed record LibraryEntry(MediaItem Item, DateTimeOffset SavedAt)
+{
+    /// <summary>Which list it is in. Null means that nobody has said, which counts as planned.</summary>
+    public WatchStatus? Status { get; init; }
+    public DateTimeOffset? StatusAt { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public WatchStatus List => Status ?? WatchStatus.Planned;
+}
 
 public sealed class LibraryStore
 {
@@ -61,6 +69,28 @@ public sealed class LibraryStore
         Changed?.Invoke();
     }
 
+    public LibraryEntry? Find(MediaItem item)
+    {
+        lock (_gate) return _entries.Find(e => e.Item.Key == item.Key);
+    }
+
+    /// <summary>Moves a title to a list, and saves it first if it is not in the library.</summary>
+    public void SetStatus(MediaItem item, WatchStatus status, DateTimeOffset now)
+    {
+        LibraryEntry entry;
+        lock (_gate)
+        {
+            var index = _entries.FindIndex(e => e.Item.Key == item.Key);
+            if (index >= 0 && _entries[index].Status == status) return;
+            entry = (index >= 0 ? _entries[index] : new LibraryEntry(item, now)) with { Status = status, StatusAt = now };
+            if (index >= 0) _entries[index] = entry;
+            else _entries.Add(entry);
+            _file.Save(_entries);
+        }
+        Edited?.Invoke(entry, true);
+        Changed?.Invoke();
+    }
+
     public bool Contains(MediaItem item)
     {
         lock (_gate) return _entries.Any(e => e.Item.Key == item.Key);
@@ -86,7 +116,10 @@ public sealed class LibraryStore
     {
         lock (_gate)
         {
-            _entries = [.. entries.DistinctBy(e => e.Item.Key)];
+            // An older app on another device sends no list, which must not undo the choice made here.
+            var lists = _entries.Where(e => e.Status is not null).ToDictionary(e => e.Item.Key);
+            _entries = [.. entries.DistinctBy(e => e.Item.Key).Select(e =>
+                e.Status is null && lists.TryGetValue(e.Item.Key, out var here) ? e with { Status = here.Status, StatusAt = here.StatusAt } : e)];
             _file.Save(_entries);
         }
         Changed?.Invoke();
@@ -211,6 +244,36 @@ public sealed record AppSettings
     public Upscaling Upscaling { get; init; }
     /// <summary>Use HDR on a screen that has it turned on. Only mpv can do this.</summary>
     public bool Hdr { get; set; } = true;
+
+    /// <summary>MDBList's names of the rating sites to show, in order. Empty means all of them in the usual order.</summary>
+    public IReadOnlyList<string> RatingSites { get; set; } = [];
+    /// <summary>Where the main window was, in pixels.</summary>
+    public WindowPlace? Window { get; init; }
+    /// <summary>Skip intros and recaps without asking.</summary>
+    public bool AutoSkip { get; init; }
+    /// <summary>Offer the next episode while the credits run.</summary>
+    public bool OfferNext { get; set; } = true;
+    /// <summary>Show a picture while pointing at the timeline.</summary>
+    public bool Previews { get; set; } = true;
+    /// <summary>Hand surround sound to the receiver as it is. Only mpv can do this.</summary>
+    public bool Passthrough { get; init; }
+    /// <summary>Change the refresh rate of the screen to suit the video, in full screen.</summary>
+    public bool MatchRefreshRate { get; init; }
+    public SourceOrder SourceOrder { get; init; }
+    /// <summary>The tags chosen in the source list, as <see cref="SourceTag.Key"/>.</summary>
+    public IReadOnlyList<string> SourceFilters { get; set; } = [];
+    /// <summary>Look at GitHub once a day for a newer version.</summary>
+    public bool CheckUpdates { get; set; } = true;
+    public DateTimeOffset UpdateCheckedAt { get; init; }
+    /// <summary>The version the user does not want to hear about again.</summary>
+    public string UpdateIgnored { get; set; } = "";
+    /// <summary>Tell Windows about new episodes of followed series.</summary>
+    public bool NotifyEpisodes { get; set; } = true;
+    /// <summary>Episodes that came out after this have not been announced.</summary>
+    public DateTimeOffset EpisodesToldAt { get; init; }
+    /// <summary>Offer titles to continue in the menu of the taskbar icon.</summary>
+    public bool JumpList { get; set; } = true;
+    public bool Gamepad { get; set; } = true;
 
     public bool RememberSearches { get; set; } = true;
     public IReadOnlyList<string> Searches { get; set; } = [];

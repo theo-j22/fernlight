@@ -7,10 +7,14 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Shapes;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
+using Windows.Gaming.Input;
+using Windows.Media;
 using Windows.System;
 using SubtitleTrack = Fernlight.Core.SubtitleTrack;
 
@@ -35,12 +39,6 @@ public sealed class TrackRow(string name, string detail, bool selected, Action c
     public string Detail => detail;
     public bool Selected => selected;
     public void Choose() => choose();
-}
-
-public sealed partial class TimeConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, string language) => Ui.Time((long)(double)value);
-    public object ConvertBack(object value, Type targetType, object parameter, string language) => throw new NotSupportedException();
 }
 
 /// <summary>Plays one video in the whole window, in a corner of it, or in a small window on top of others.</summary>
@@ -86,8 +84,15 @@ public sealed partial class PlayerView : UserControl
     private long? _pendingSeek;
     private long _skipTo;
     private Point _pointer;
-    private bool _syncing, _dragging, _overBar, _over, _left, _started, _playing, _madeRoom, _held, _attended, _choseNext;
+    private bool _syncing, _dragging, _overBar, _over, _left, _started, _playing, _madeRoom, _held, _attended, _choseNext, _faster;
     private PlayerMode _mode;
+
+    private readonly DispatcherTimer _flash = new() { Interval = TimeSpan.FromSeconds(1.2) };
+    private readonly MediaControls _media;
+    private readonly Taskbar _taskbar;
+    private readonly nint _handle;
+    private readonly HashSet<long> _autoSkipped = [];
+    private bool _rateMatched;
 
     private ChromecastSearch? _chromecastSearch;
     private readonly List<RendererItem> _chromecasts = [];
@@ -136,6 +141,27 @@ public sealed partial class PlayerView : UserControl
         PauseText.Text = request.Target.Episode?.Overview ?? request.Target.Item.Description ?? "";
         PauseEpisode.Visibility = Ui.WhenText(PauseEpisode.Text);
         _clock.Tick += (_, _) => Tick();
+        _flash.Tick += (_, _) =>
+        {
+            _flash.Stop();
+            if (!_faster) HoldBadge.Visibility = Visibility.Collapsed;
+        };
+        Position.AddHandler(PointerMovedEvent, new PointerEventHandler(Position_PointerMoved), true);
+        EpisodesButton.Visibility = Ui.When(request.Target.Episode is not null && request.Episodes is { Count: > 1 });
+
+        _handle = WinRT.Interop.WindowNative.GetWindowHandle(window);
+        _media = new MediaControls(_handle, DispatcherQueue, request.Target, _next is not null, Media_Pressed, SeekTo);
+        _taskbar = new Taskbar(_handle)
+        {
+            Buttons = () =>
+            [
+                new("taskbar-back.ico", "Back 10 seconds", () => Skip(-JumpMs)),
+                _playing ? new("taskbar-pause.ico", "Pause", TogglePlay) : new("taskbar-play.ico", "Play", TogglePlay),
+                new("taskbar-forward.ico", "Forward 10 seconds", () => Skip(JumpMs)),
+                new("taskbar-next.ico", "Next episode", StartNext, _next is not null),
+            ],
+        };
+        GameController.Attach(window, Pad_Pressed);
         // The engines need to know how large the picture is.
         Video.Resized += () =>
         {
@@ -186,6 +212,9 @@ public sealed partial class PlayerView : UserControl
         _clock.Stop();
         _click.Stop();
         _hold.Stop();
+        _flash.Stop();
+        _media.Close();
+        ClosePreviews();
         if (!_over)
         {
             Save(false);
@@ -370,6 +399,12 @@ public sealed partial class PlayerView : UserControl
                 _showsHdr = engine.ShowsHdr;
                 Subheading.Text = Ui.Join(_request.Target.Title, _request.Target.Subtitle, _showsHdr ? "HDR" : null);
             }
+            if (!_window.IsFullScreen) _rateMatched = false;
+            else if (!_rateMatched && engine.HasPicture && App.Services.Settings.Current.MatchRefreshRate && engine.FramesPerSecond is > 0 and var rate)
+            {
+                _rateMatched = true;
+                ScreenRate.Match(_handle, rate);
+            }
             var style = App.Services.Settings.Current.Subtitles;
             if (_shownStyle != style && engine.TrySetStyle(style)) _shownStyle = style;
         }
@@ -385,13 +420,24 @@ public sealed partial class PlayerView : UserControl
         }
         var shown = _dragging ? (long)Position.Value : _position;
         Remaining.Text = _duration > 0 ? $"-{Clock(Math.Max(0, _duration - shown))}" : "";
-        // The slider's thumb stops 10 pixels before each end.
         var buffered = _duration > 0 && _tv is null && _engine?.BufferedUntil is { } until ? Math.Clamp((double)until / _duration, 0, 1) : 0;
-        Buffered.Width = buffered > 0 ? 10 + buffered * Math.Max(0, Position.ActualWidth - 20) : 0;
+        Buffered.Width = buffered > 0 ? PlaceOf((long)(buffered * _duration)) : 0;
         var skip = _started && !_over && _mode == PlayerMode.Full && _tv is null && _engine is { } player
-            ? SkipPart.At(_skips, _position, _duration) ?? Chapter.Skip(player.Chapters, _position) : null;
+            ? SkipPart.At(_skips, _position, _duration) ?? Chapter.Skip(player.Chapters, _position, _duration) : null;
         SkipButton.Visibility = Ui.When(skip is not null);
         if (skip is { } part) (SkipButton.Content, _skipTo) = (part.Label, part.To);
+        if (skip is ("Skip intro" or "Skip recap", var end) && _playing && _pendingSeek is null && App.Services.Settings.Current.AutoSkip && _autoSkipped.Add(end))
+        {
+            SeekTo(end);
+            Flash(skip.Value.Label == "Skip intro" ? "Skipped the intro" : "Skipped the recap");
+        }
+        // Without a mark for the credits, the last moments have to do.
+        var ending = skip is ("Skip credits", var credits) ? credits > _duration - 60_000
+            : _duration > 0 && _duration - _position <= Math.Min(90_000, _duration / 20);
+        NextButton.Visibility = Ui.When(ending && _next is not null && _started && !_over && _mode == PlayerMode.Full && _tv is null && _chromecast is null
+            && App.Services.Settings.Current.OfferNext);
+        ShowMarks();
+        _media.ShowTime(_position, _duration);
         SmallProgress.Value = _duration > 0 ? (double)_position / _duration : 0;
         ShowWaiting();
 
@@ -443,6 +489,8 @@ public sealed partial class PlayerView : UserControl
         if (playing && _tv is null) ApplyVolume();
         else if (!playing && _started) Save(false);
         DisplayAwake.Set(playing && _tv is null);
+        _media.ShowPlaying(playing);
+        _taskbar.ShowButtons();
         if (playing) Report("start");
         else if (_started) Report("pause");
         Wake();
@@ -503,7 +551,8 @@ public sealed partial class PlayerView : UserControl
     }
 
     /// <summary>Counts down to the next episode while looking for a source like this one.</summary>
-    private async Task GoOnAsync(Episode next, int unattended)
+    /// <param name="wait">Leaves time to choose something else.</param>
+    private async Task GoOnAsync(Episode next, int unattended, bool wait = true)
     {
         var name = Ui.Join(next.Label, next.Title);
         var target = new PlaybackTarget(_request.Target.Item, next.Id, next);
@@ -519,7 +568,7 @@ public sealed partial class PlayerView : UserControl
             var saved = App.Services.Downloads.Find(target, App.Services.Owner)?.Local();
             var search = saved is not null ? Task.FromResult<StreamSource?>(saved)
                 : App.Services.Addons.FindSourceAsync(target, App.Services.Settings.Current.Wish(_request.Source), NextSearch, _leaving.Token);
-            for (var left = small ? 0 : (int)NextDelay.TotalSeconds; left > 0; left--)
+            for (var left = small || !wait ? 0 : (int)NextDelay.TotalSeconds; left > 0; left--)
             {
                 FinishedText.Text = $"Up next in {left} s: {name}";
                 await Task.Delay(1000, _leaving.Token);
@@ -541,6 +590,23 @@ public sealed partial class PlayerView : UserControl
             App.Shell.Play(new PlayerRequest(target, source.Url ?? "", source, _request.Episodes) { Unattended = unattended }, stay: true);
         }
         catch (OperationCanceledException) { }
+    }
+
+    /// <summary>Starts the next episode now. From the credits on, this one counts as watched.</summary>
+    private void StartNext()
+    {
+        if (_next is not null) StartEpisode(_next, NextButton.Visibility == Visibility.Visible);
+    }
+
+    /// <summary>Leaves this episode for another of the same series, from a source like this one.</summary>
+    private void StartEpisode(Episode episode, bool finished)
+    {
+        if (_over || _tv is not null || _chromecast is not null) return;
+        Save(finished);
+        if (_started) Report("stop", finished);
+        CloseEngine();
+        Cover.Visibility = Visibility.Visible;
+        _ = GoOnAsync(episode, 0, wait: false);
     }
 
     private void Finish(string message, string action)
@@ -626,7 +692,350 @@ public sealed partial class PlayerView : UserControl
         App.Shell.ShowSources(new SourcesRequest(target, _request.Episodes ?? [], Ask: episode is null));
     }
 
+    private void Next_Click(object sender, RoutedEventArgs e) => StartNext();
+
+    private void Media_Pressed(SystemMediaTransportControlsButton button)
+    {
+        if (_left) return;
+        _attended = true;
+        switch (button)
+        {
+            case SystemMediaTransportControlsButton.Play when !_playing: TogglePlay(); break;
+            case SystemMediaTransportControlsButton.Pause when _playing: TogglePlay(); break;
+            case SystemMediaTransportControlsButton.Stop: _window.Close(); break;
+            case SystemMediaTransportControlsButton.Next: StartNext(); break;
+            case SystemMediaTransportControlsButton.FastForward: Skip(JumpMs); break;
+            case SystemMediaTransportControlsButton.Rewind: Skip(-JumpMs); break;
+        }
+    }
+
+    private void Pad_Pressed(GamepadButtons button)
+    {
+        if (_left) return;
+        _attended = true;
+        Wake();
+        if (_over || HasOpenFlyout())
+        {
+            // The keyboard's own keys work in menus and on the buttons at the end.
+            if (button == GamepadButtons.B && _over) _window.Close();
+            else if (button switch
+            {
+                GamepadButtons.DPadUp => VirtualKey.Up, GamepadButtons.DPadDown => VirtualKey.Down, GamepadButtons.DPadLeft => VirtualKey.Left,
+                GamepadButtons.DPadRight => VirtualKey.Right, GamepadButtons.A => VirtualKey.Enter, GamepadButtons.B => VirtualKey.Escape, _ => VirtualKey.None,
+            } is not VirtualKey.None and var key)
+            {
+                if (_over && Finished.Visibility == Visibility.Visible && FocusManager.GetFocusedElement(XamlRoot) is not ButtonBase) FinishedAction.Focus(FocusState.Keyboard);
+                else GameController.Press(key);
+            }
+            return;
+        }
+        switch (button)
+        {
+            case GamepadButtons.A: TogglePlay(); break;
+            case GamepadButtons.B when _window.IsFullScreen: ToggleFullScreen(); break;
+            case GamepadButtons.B: _window.Close(); break;
+            case GamepadButtons.X: SwitchSubtitles(); break;
+            case GamepadButtons.Y: StartNext(); break;
+            case GamepadButtons.View or GamepadButtons.Menu: ToggleFullScreen(); break;
+            case GamepadButtons.RightShoulder when SkipButton.Visibility == Visibility.Visible: SeekTo(_skipTo); break;
+            case GamepadButtons.DPadLeft: Skip(-JumpMs); break;
+            case GamepadButtons.DPadRight: Skip(JumpMs); break;
+            case GamepadButtons.DPadUp: ChangeVolume(5); break;
+            case GamepadButtons.DPadDown: ChangeVolume(-5); break;
+        }
+    }
+
+    /// <summary>Says something over the picture for a moment.</summary>
+    private void Flash(string text)
+    {
+        HoldText.Text = text;
+        HoldBadge.Visibility = Visibility.Visible;
+        _flash.Stop();
+        _flash.Start();
+    }
+
+    private void ChangeVolume(int step)
+    {
+        Volume.Value += step;
+        Flash($"Volume {(int)Volume.Value} %");
+    }
+
+    private void Surface_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        if (_over || HasOpenFlyout()) return;
+        var turned = e.GetCurrentPoint(this).Properties.MouseWheelDelta;
+        // Fine wheels and touchpads send many small steps.
+        ChangeVolume(Math.Abs(turned) >= 120 ? 5 * Math.Sign(turned) : Math.Sign(turned));
+        e.Handled = true;
+    }
+
+    private static readonly double[] Speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+    private void ChangeSpeed(int step)
+    {
+        if (_tv is not null || _engine is not { } engine) return;
+        var at = Array.IndexOf(Speeds, _speed) + step;
+        if (at >= 0 && at < Speeds.Length) engine.Speed = _speed = Speeds[at];
+        Flash($"{_speed}×");
+    }
+
+    private Action? _subtitlesAgain;
+
+    /// <summary>Turns subtitles off, or on again with those from before. At first it takes the first there are.</summary>
+    private void SwitchSubtitles()
+    {
+        if (_tv is not null || _engine is not { } engine) return;
+        var tracks = engine.SubtitleTracks;
+        if (_chosenSubtitle is { } file) _subtitlesAgain = () => ChooseFile(file);
+        else if (tracks.FirstOrDefault(t => t.Selected) is { } shown) _subtitlesAgain = () => ChooseTrack(shown.Id);
+        else
+        {
+            if (_subtitlesAgain is { } again) again();
+            else if (tracks.Count > 0) ChooseTrack(tracks[0].Id);
+            else if (OtherSubtitles().FirstOrDefault() is { } first) ChooseFile(first);
+            else
+            {
+                Flash("No subtitles");
+                return;
+            }
+            Flash("Subtitles on");
+            return;
+        }
+        ChooseTrack(VideoEngine.Off);
+        Flash("Subtitles off");
+    }
+
+    private void SwitchAudio()
+    {
+        if (_tv is not null || _engine is not { AudioTracks: { Count: > 1 } tracks } engine) return;
+        var next = tracks[(tracks.ToList().FindIndex(t => t.Selected) + 1) % tracks.Count];
+        _chosenAudio = next.Id;
+        engine.SelectAudio(next.Id);
+        Flash(next.Name);
+    }
+
+    private void Surface_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.DataView.Contains(StandardDataFormats.StorageItems)) e.AcceptedOperation = DataPackageOperation.Copy;
+    }
+
+    /// <summary>Subtitle files belong to this video. Another video takes its place.</summary>
+    private async void Surface_Drop(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems) || (await e.DataView.GetStorageItemsAsync()).FirstOrDefault()?.Path is not { Length: > 0 } path || _left) return;
+        if (!OpenRequest.IsSubtitle(path))
+        {
+            App.Shell.OpenFile(path);
+            return;
+        }
+        if (_tv is not null || _over) return;
+        var track = new SubtitleTrack(new Uri(path).AbsoluteUri, "Your files", System.IO.Path.GetFileName(path));
+        _addonSubtitles = [track, .. _addonSubtitles];
+        ChooseFile(track);
+        Flash(track.Name!);
+    }
+
+    // Episodes
+
+    private void Episodes_Opening(object? sender, object e)
+    {
+        var seasons = _request.Episodes!.Select(x => x.Season ?? 1).Distinct().OrderBy(s => s == 0 ? int.MaxValue : s).ToList();
+        _seasons = seasons;
+        Seasons.ItemsSource = Items.From(seasons.Select(s => s == 0 ? "Specials" : $"Season {s}"));
+        Seasons.SelectedIndex = Math.Max(0, seasons.IndexOf(_request.Target.Episode?.Season ?? 1));
+        ShowEpisodes();
+    }
+
+    private List<int> _seasons = [];
+
+    private void Seasons_SelectionChanged(object sender, SelectionChangedEventArgs e) => ShowEpisodes();
+
+    private void ShowEpisodes()
+    {
+        if (Seasons.SelectedIndex < 0 || Seasons.SelectedIndex >= _seasons.Count) return;
+        var item = _request.Target.Item;
+        Fill(EpisodeList, [.. _request.Episodes!.Where(x => (x.Season ?? 1) == _seasons[Seasons.SelectedIndex] && x.IsReleased(DateTimeOffset.Now)).Select(episode =>
+        {
+            var here = episode.Id == _request.Target.VideoId;
+            var progress = App.Services.Progress.Find(new PlaybackTarget(item, episode.Id, episode));
+            return new TrackRow(Ui.Join(episode.Label, episode.Title), here ? "Playing now" : progress is { Completed: true } ? "Watched" : progress is null ? "" : Ui.Left(progress), here, () =>
+            {
+                EpisodesPanel.Hide();
+                if (here) return;
+                if (_tv is not null || _chromecast is not null) Tell("Come back to this PC first to change the episode.");
+                else if (_over) ChooseSource(episode);
+                else StartEpisode(episode, finished: false);
+            });
+        })]);
+        if (EpisodeList.SelectedItem is { } playing) EpisodeList.ScrollIntoView(playing);
+    }
+
+    // The timeline
+
+    private (int, long, double) _marked;
+    private long _hovered;
+    private long? _wantedPreview;
+    private bool _previewing;
+    private Task<PreviewMaker>? _previews;
+
+    /// <summary>A line where each chapter begins, except the first.</summary>
+    private void ShowMarks()
+    {
+        var chapters = _tv is null ? _engine?.Chapters ?? [] : [];
+        var signature = (chapters.Count, _duration, Position.ActualWidth);
+        if (signature == _marked) return;
+        _marked = signature;
+        Marks.Children.Clear();
+        if (_duration <= 0) return;
+        foreach (var chapter in chapters.Where(c => c.StartMs > 0 && c.StartMs < _duration))
+        {
+            var mark = new Rectangle { Width = 2, Height = 10, Fill = new SolidColorBrush(Microsoft.UI.Colors.White), Opacity = 0.8 };
+            Canvas.SetLeft(mark, PlaceOf(chapter.StartMs) - 1);
+            Marks.Children.Add(mark);
+        }
+    }
+
+    // The slider's thumb stops 10 pixels before each end.
+    private double PlaceOf(long milliseconds) => 10 + (double)milliseconds / _duration * Math.Max(0, Position.ActualWidth - 20);
+
+    private void Position_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (_duration <= 0 || Position.ActualWidth <= 20) return;
+        var x = e.GetCurrentPoint(Position).Position.X;
+        _hovered = (long)(Math.Clamp((x - 10) / (Position.ActualWidth - 20), 0, 1) * _duration);
+        HoverTime.Text = Clock(_hovered);
+        HoverChapter.Text = _tv is null ? (_engine?.Chapters ?? []).LastOrDefault(c => c.StartMs <= _hovered)?.Name ?? "" : "";
+        HoverChapter.Visibility = Ui.WhenText(HoverChapter.Text);
+        ShowPreview();
+        Hover.Visibility = Visibility.Visible;
+        Hover.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var slider = Position.TransformToVisual(Surface).TransformPoint(default);
+        var width = Hover.DesiredSize.Width - Hover.Margin.Left - Hover.Margin.Right;
+        Hover.Margin = new Thickness(Math.Clamp(slider.X + PlaceOf(_hovered) - width / 2, 8, Math.Max(8, Surface.ActualWidth - width - 8)), 0, 0, Surface.ActualHeight - slider.Y + 8);
+    }
+
+    private void Position_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        Hover.Visibility = Visibility.Collapsed;
+        _wantedPreview = null;
+    }
+
+    private void ShowPreview()
+    {
+        // A torrent would have to fetch other parts than those that are needed next.
+        if (!App.Services.Settings.Current.Previews || _torrent is not null || _tv is not null || _chromecast is not null || !_started || EnergySaver.IsOn)
+        {
+            HoverFrame.Visibility = Visibility.Collapsed;
+            return;
+        }
+        if (_previews is { IsCompletedSuccessfully: true } ready && ready.Result.Find(_hovered) is { } known)
+        {
+            _wantedPreview = null;
+            Put(known);
+            return;
+        }
+        HoverFrame.Visibility = Visibility.Collapsed;
+        _wantedPreview = _hovered;
+        if (!_previewing) _ = LoadPreviewsAsync();
+    }
+
+    private void Put(Preview preview)
+    {
+        var picture = new WriteableBitmap(preview.Width, preview.Height);
+        using (var target = System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsStream(picture.PixelBuffer)) target.Write(preview.Pixels);
+        picture.Invalidate();
+        HoverPicture.Source = picture;
+        HoverFrame.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Gets one picture at a time, always the one that was asked for last.</summary>
+    private async Task LoadPreviewsAsync()
+    {
+        _previewing = true;
+        try
+        {
+            // Someone who only passes by needs none.
+            await Task.Delay(150, _leaving.Token);
+            if (_wantedPreview is null) return;
+            var (url, headers) = (Url, _source?.RequestHeaders ?? new Dictionary<string, string>());
+            var maker = await (_previews ??= Task.Run(() =>
+            {
+                VlcEngine.Load();
+                return new PreviewMaker(url, headers);
+            }));
+            while (_wantedPreview is { } wanted)
+            {
+                _wantedPreview = null;
+                var preview = await maker.GetAsync(wanted, _leaving.Token);
+                if (_left) return;
+                if (preview is not null && Hover.Visibility == Visibility.Visible && PreviewMaker.Step(_hovered) == PreviewMaker.Step(wanted)) Put(preview);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception error) when (error is VLCException or DllNotFoundException) { Log.Write(error); }
+        finally { _previewing = false; }
+    }
+
+    private void ClosePreviews()
+    {
+        if (_previews is { } previews) _ = previews.ContinueWith(p => { if (p.IsCompletedSuccessfully) p.Result.Dispose(); }, TaskScheduler.Default);
+        _previews = null;
+    }
+
     // Audio, subtitles and picture
+
+    private static readonly TimeSpan SyncLength = TimeSpan.FromMinutes(4), SyncLimit = TimeSpan.FromSeconds(90);
+    private bool _syncingSubtitles;
+
+    /// <summary>Compares when people speak with when the subtitles show text.</summary>
+    private async void Sync_Click(object sender, RoutedEventArgs e)
+    {
+        if (_syncingSubtitles || _chosenSubtitle is not { } track || _duration <= 0) return;
+        _syncingSubtitles = true;
+        SyncButton.IsEnabled = false;
+        ShowSync("Listening to some minutes of the video. This can take a while, and the video goes on meanwhile.");
+        try
+        {
+            var start = Math.Clamp(_position - 30_000, 0, Math.Max(0, _duration - (long)SyncLength.TotalMilliseconds - 10_000));
+            var length = TimeSpan.FromMilliseconds(Math.Min(SyncLength.TotalMilliseconds, _duration - start - 5_000));
+            var address = new Uri(track.Url);
+            var file = address.IsFile ? await File.ReadAllBytesAsync(address.LocalPath, _leaving.Token) : await App.Services.AccountHttp.GetByteArrayAsync(address, _leaving.Token);
+            var cues = Cue.Read(file);
+            if (cues.Count == 0)
+            {
+                ShowSync("This kind of subtitle file cannot be matched.");
+                return;
+            }
+            var (url, headers) = (Url, _source?.RequestHeaders ?? new Dictionary<string, string>());
+            var delay = await Task.Run(async () =>
+            {
+                VlcEngine.Load();
+                var sound = await SoundSample.ReadAsync(url, headers, start, length, System.IO.Path.Combine(AppServices.DataFolder, "sound"), SyncLimit, _leaving.Token);
+                return sound is null ? (Heard: false, Delay: null) : (Heard: true, Delay: SubtitleSync.FindDelay(sound.Samples, sound.StartMs, cues));
+            });
+            if (_left || !ReferenceEquals(track, _chosenSubtitle)) return;
+            if (delay.Delay is not { } found)
+            {
+                ShowSync(delay.Heard ? "There was no clear match, so nothing was changed. A scene with more speech may help." : "The sound could not be read in time, so nothing was changed.");
+                return;
+            }
+            SubtitleDelay.Set((int)Math.Round(found / 100.0) * 100);
+            ShowSync("Matched. If it is still off, change the delay above or press its number to go back to zero.");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception error) when (error is HttpRequestException or IOException or UnauthorizedAccessException or VLCException or DllNotFoundException)
+        {
+            Log.Write(error);
+            ShowSync("The subtitle file or the sound could not be read.");
+        }
+        finally
+        {
+            _syncingSubtitles = false;
+            SyncButton.IsEnabled = true;
+        }
+
+        void ShowSync(string text) => (SyncText.Text, SyncText.Visibility) = (text, Visibility.Visible);
+    }
 
     private void Track_ItemClick(object sender, ItemClickEventArgs e) => ((TrackRow)e.ClickedItem).Choose();
 
@@ -656,23 +1065,37 @@ public sealed partial class PlayerView : UserControl
         List<TrackRow> rows = [];
         foreach (var track in _engine?.SubtitleTracks ?? [])
             rows.Add(new(track.Name, "In the video", track.Selected && _chosenSubtitle is null, () => ChooseTrack(track.Id)));
-        foreach (var group in (_source?.Subtitles ?? []).Concat(_addonSubtitles).DistinctBy(s => s.Url).GroupBy(s => s.Language).OrderBy(g => g.Key))
+        foreach (var group in OtherSubtitles().GroupBy(s => s.Language).OrderBy(g => g.Key))
         {
             rows.AddRange(group.Select((track, index) => new TrackRow(
-                track.Name ?? $"{group.Key} {index + 1}", $"{group.Key}, a separate file", ReferenceEquals(track, _chosenSubtitle), () =>
-                {
-                    (_chosenSubtitle, _chosenSpu) = (track, null);
-                    _engine?.AddSubtitle(track);
-                })));
+                track.Name ?? $"{group.Key} {index + 1}", $"{group.Key}, a separate file", ReferenceEquals(track, _chosenSubtitle), () => ChooseFile(track))));
         }
         rows.Insert(0, new("Off", "", !rows.Exists(r => r.Selected), () => ChooseTrack(VideoEngine.Off)));
         Fill(SubtitleTracks, rows);
+        ShowSyncArea();
+    }
+
+    private IEnumerable<SubtitleTrack> OtherSubtitles() => (_source?.Subtitles ?? []).Concat(_addonSubtitles).DistinctBy(s => s.Url);
+
+    /// <summary>Subtitles inside the video fit it already.</summary>
+    private void ShowSyncArea()
+    {
+        SyncArea.Visibility = Ui.When(_chosenSubtitle is not null);
+        if (!_syncingSubtitles) SyncText.Visibility = Visibility.Collapsed;
+    }
+
+    private void ChooseFile(SubtitleTrack track)
+    {
+        (_chosenSubtitle, _chosenSpu) = (track, null);
+        _engine?.AddSubtitle(track);
+        ShowSyncArea();
     }
 
     private void ChooseTrack(int id)
     {
         (_chosenSubtitle, _chosenSpu) = (null, id);
         _engine?.SelectSubtitle(id);
+        ShowSyncArea();
     }
 
     private void SubtitleTabs_Changed(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
@@ -712,11 +1135,11 @@ public sealed partial class PlayerView : UserControl
             Add(MoreMenu.Items, $"Open in {OtherPlayer.Name}", "\uE8A7", () =>
             {
                 Pause();
-                if (!OtherPlayer.Play(Url)) Tell($"{OtherPlayer.Name} could not be opened.");
+                if (!OtherPlayer.Play(Url, _request.Target, _position)) Tell($"{OtherPlayer.Name} could not be opened.");
             });
 
         var speeds = Group("Speed", "\uEC4A");
-        foreach (var speed in (double[])[0.5, 0.75, 1, 1.25, 1.5, 2])
+        foreach (var speed in Speeds)
         {
             Choice(speeds, $"{speed}×", _speed == speed, () =>
             {
@@ -995,6 +1418,11 @@ public sealed partial class PlayerView : UserControl
 
     private void View_KeyDown(object sender, KeyRoutedEventArgs e)
     {
+        if (GameController.IsPadKey(e.Key))
+        {
+            e.Handled = true;
+            return;
+        }
         _attended = true;
         Wake();
         // Leave the keys alone while a menu or panel is open, or a control that uses them has focus.
@@ -1006,9 +1434,14 @@ public sealed partial class PlayerView : UserControl
             case VirtualKey.Space when focused is not ButtonBase { FocusState: FocusState.Keyboard }: TogglePlay(); break;
             case VirtualKey.Left when !ReferenceEquals(focused, Volume): Skip(-JumpMs); break;
             case VirtualKey.Right when !ReferenceEquals(focused, Volume): Skip(JumpMs); break;
-            case VirtualKey.Up: Volume.Value += 5; break;
-            case VirtualKey.Down: Volume.Value -= 5; break;
+            case VirtualKey.Up: ChangeVolume(5); break;
+            case VirtualKey.Down: ChangeVolume(-5); break;
             case VirtualKey.M: ToggleMute(); break;
+            case VirtualKey.S: SwitchSubtitles(); break;
+            case VirtualKey.A: SwitchAudio(); break;
+            case VirtualKey.N when _next is not null: StartNext(); break;
+            case (VirtualKey)219: ChangeSpeed(-1); break; // [ on most keyboards
+            case (VirtualKey)221: ChangeSpeed(1); break; // ]
             case VirtualKey.P when _mode == PlayerMode.Full && SmallWindowButton.IsEnabled: _window.SetMode(PlayerMode.PictureInPicture); break;
             case VirtualKey.F or VirtualKey.F11: ToggleFullScreen(); break;
             case VirtualKey.Escape when _window.IsFullScreen: ToggleFullScreen(); break;
@@ -1046,7 +1479,7 @@ public sealed partial class PlayerView : UserControl
     {
         _hold.Stop();
         if (_engine is not { } engine || !_playing) return;
-        _held = true;
+        _held = _faster = true;
         engine.Speed = App.Services.Settings.Current.HoldSpeed;
         HoldText.Text = $"{engine.Speed}×";
         HoldBadge.Visibility = Visibility.Visible;
@@ -1055,7 +1488,8 @@ public sealed partial class PlayerView : UserControl
     private void Picture_PointerLost(object sender, PointerRoutedEventArgs e)
     {
         _hold.Stop();
-        if (HoldBadge.Visibility == Visibility.Collapsed) return;
+        if (!_faster) return;
+        _faster = false;
         HoldBadge.Visibility = Visibility.Collapsed;
         if (_engine is { } engine) engine.Speed = _speed;
     }

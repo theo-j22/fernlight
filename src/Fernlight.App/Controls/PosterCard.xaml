@@ -2,7 +2,7 @@
     x:Class="Fernlight.App.Controls.PosterCard"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Button x:Name="Card" Style="{StaticResource BareButton}" Click="Card_Click" PointerCanceled="Card_PointerLeft" PointerCaptureLost="Card_PointerLeft" PointerEntered="Card_PointerEntered" PointerExited="Card_PointerLeft">
+    <Button x:Name="Card" Style="{StaticResource BareButton}" Click="Card_Click" ContextRequested="Card_ContextRequested" PointerCanceled="Card_PointerLeft" PointerCaptureLost="Card_PointerLeft" PointerEntered="Card_PointerEntered" PointerExited="Card_PointerLeft">
         <StackPanel Spacing="6">
             <Grid x:Name="Art" CornerRadius="{StaticResource OverlayCornerRadius}" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
                 <Grid.ScaleTransition>
@@ -19,10 +19,33 @@
                     TextTrimming="CharacterEllipsis"
                     TextWrapping="Wrap" />
                 <Image x:Name="Picture" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                <Border x:Name="Badge" Margin="8" Padding="8,3" HorizontalAlignment="Right" VerticalAlignment="Top" Background="#B3000000" CornerRadius="{StaticResource ControlCornerRadius}" Visibility="Collapsed">
-                    <TextBlock x:Name="BadgeText" Foreground="White" Style="{StaticResource CaptionTextBlockStyle}" />
+
+                <!-- The colours of the dark theme, because pictures get a dark lower edge in both. -->
+                <Grid x:Name="Progress" VerticalAlignment="Bottom" Padding="12,36,12,12" RequestedTheme="Dark" RowSpacing="8" Visibility="Collapsed">
+                    <Grid.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Offset="0" Color="#00000000" />
+                            <GradientStop Offset="0.5" Color="#99000000" />
+                            <GradientStop Offset="1" Color="#E6000000" />
+                        </LinearGradientBrush>
+                    </Grid.Background>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="EpisodeText" FontWeight="SemiBold" Foreground="White" />
+                    <TextBlock x:Name="LeftText" HorizontalAlignment="Right" FontWeight="SemiBold" Foreground="White" />
+                    <Border x:Name="Track" Grid.Row="1" Height="6" Background="#66FFFFFF" CornerRadius="3">
+                        <Border x:Name="Watched" MinWidth="6" HorizontalAlignment="Left" Background="{ThemeResource AccentFillColorDefaultBrush}" CornerRadius="3" />
+                    </Border>
+                </Grid>
+
+                <Border x:Name="SavedBadge" Width="28" Height="28" Margin="8" HorizontalAlignment="Left" VerticalAlignment="Top" Background="#B3000000" CornerRadius="14" Visibility="Collapsed">
+                    <FontIcon AutomationProperties.Name="In library" FontSize="14" Foreground="White" Glyph="&#xE8F1;" />
                 </Border>
-                <ProgressBar x:Name="Watched" VerticalAlignment="Bottom" Maximum="1" Visibility="Collapsed" />
+                <Border x:Name="WatchedBadge" Width="28" Height="28" Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" Background="{ThemeResource AccentFillColorDefaultBrush}" CornerRadius="14" Visibility="Collapsed">
+                    <FontIcon AutomationProperties.Name="Watched" FontSize="14" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" Glyph="&#xE73E;" />
+                </Border>
                 <Border x:Name="Ring" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" BorderThickness="2" CornerRadius="{StaticResource OverlayCornerRadius}" Opacity="0">
                     <Border.OpacityTransition>
                         <ScalarTransition Duration="0:0:0.15" />

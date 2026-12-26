@@ -6,10 +6,15 @@
     xmlns:core="using:Fernlight.Core"
     xmlns:p="using:Fernlight.App.Pages"
     xmlns:s="using:Fernlight.App.Services"
-    NavigationCacheMode="Disabled">
+    NavigationCacheMode="Enabled">
     <ScrollViewer>
         <StackPanel Padding="0,24,0,36" Spacing="16">
             <TextBlock x:Name="Heading" Margin="36,0" Style="{StaticResource PageTitle}" />
+            <SelectorBar x:Name="Kinds" Margin="24,0" SelectionChanged="Kinds_SelectionChanged">
+                <SelectorBarItem x:Name="All" IsSelected="True" Text="All" />
+                <SelectorBarItem x:Name="Films" Text="Films" />
+                <SelectorBarItem x:Name="Series" Text="Series" />
+            </SelectorBar>
             <TextBlock x:Name="Status" Margin="36,0" TextWrapping="Wrap" />
             <ItemsControl ItemsSource="{x:Bind Rows}">
                 <ItemsControl.ItemTemplate>

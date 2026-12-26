@@ -27,7 +27,7 @@
         <x:String x:Key="JumpArc">M 36,14 A 17,17 0 1 1 24,9</x:String>
         <x:String x:Key="JumpTip">M 23,2.5 L 33,9 L 23,15.5 Z</x:String>
     </UserControl.Resources>
-    <Grid x:Name="Surface" Background="Black" PointerEntered="Surface_PointerEntered" PointerExited="Surface_PointerExited" PointerMoved="Surface_PointerMoved">
+    <Grid x:Name="Surface" AllowDrop="True" Background="Black" DragOver="Surface_DragOver" Drop="Surface_Drop" PointerWheelChanged="Surface_PointerWheelChanged" PointerEntered="Surface_PointerEntered" PointerExited="Surface_PointerExited" PointerMoved="Surface_PointerMoved">
         <v:VideoSurface x:Name="Video" />
 
         <!-- Covers the picture until it starts, and while the video plays on another screen. -->
@@ -103,10 +103,36 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="Subheading" VerticalAlignment="Center" FontSize="18" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                     <StackPanel Grid.Column="1" Margin="0,0,-10,0" Orientation="Horizontal">
+                        <Button x:Name="EpisodesButton" AutomationProperties.Name="Episodes" Style="{StaticResource PlayerButton}" ToolTipService.ToolTip="Episodes" Visibility="Collapsed">
+                            <FontIcon FontSize="22" Glyph="&#xE8FD;" />
+                            <Button.Flyout>
+                                <Flyout x:Name="EpisodesPanel" FlyoutPresenterStyle="{StaticResource AcrylicPanel}" ShouldConstrainToRootBounds="False" Opening="Episodes_Opening" Placement="Top">
+                                    <Flyout.SystemBackdrop>
+                                        <DesktopAcrylicBackdrop />
+                                    </Flyout.SystemBackdrop>
+                                    <StackPanel Width="360" Spacing="12">
+                                        <ComboBox x:Name="Seasons" HorizontalAlignment="Stretch" AutomationProperties.Name="Season" SelectionChanged="Seasons_SelectionChanged" />
+                                        <ListView x:Name="EpisodeList" MaxHeight="360" IsItemClickEnabled="True" ItemClick="Track_ItemClick" SingleSelectionFollowsFocus="False">
+                                            <ListView.ItemTemplate>
+                                                <DataTemplate x:DataType="c:TrackRow">
+                                                    <StackPanel Margin="0,6">
+                                                        <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Style="{StaticResource Quiet}" Text="{x:Bind Detail}" Visibility="{x:Bind s:Ui.WhenText(Detail)}" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ListView.ItemTemplate>
+                                        </ListView>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
                         <Button x:Name="SubtitleButton" AutomationProperties.Name="Subtitles" Style="{StaticResource PlayerButton}" ToolTipService.ToolTip="Subtitles">
                             <FontIcon FontSize="22" Glyph="&#xED1E;" />
                             <Button.Flyout>
-                                <Flyout Closed="Subtitles_Closed" Opening="Subtitles_Opening" Placement="Top">
+                                <Flyout Closed="Subtitles_Closed" FlyoutPresenterStyle="{StaticResource AcrylicPanel}" ShouldConstrainToRootBounds="False" Opening="Subtitles_Opening" Placement="Top">
+                                    <Flyout.SystemBackdrop>
+                                        <DesktopAcrylicBackdrop />
+                                    </Flyout.SystemBackdrop>
                                     <StackPanel Width="340" Spacing="12">
                                         <SelectorBar x:Name="SubtitleTabs" SelectionChanged="SubtitleTabs_Changed">
                                             <SelectorBarItem x:Name="TracksTab" IsSelected="True" Text="Subtitles" />
@@ -124,6 +150,10 @@
                                                 </ListView.ItemTemplate>
                                             </ListView>
                                             <c:DelayBox x:Name="SubtitleDelay" />
+                                            <StackPanel x:Name="SyncArea" Spacing="8">
+                                                <Button x:Name="SyncButton" HorizontalAlignment="Stretch" Click="Sync_Click" Content="Match these subtitles to the sound" />
+                                                <TextBlock x:Name="SyncText" Style="{StaticResource Quiet}" TextWrapping="Wrap" Visibility="Collapsed" />
+                                            </StackPanel>
                                         </StackPanel>
                                         <ScrollViewer x:Name="StyleArea" MaxHeight="380" Padding="0,0,16,0" Visibility="Collapsed">
                                             <c:SubtitleStylePanel />
@@ -135,7 +165,10 @@
                         <Button x:Name="AudioButton" AutomationProperties.Name="Audio" Style="{StaticResource PlayerButton}" ToolTipService.ToolTip="Audio">
                             <FontIcon FontSize="22" Glyph="&#xE9E9;" />
                             <Button.Flyout>
-                                <Flyout Opening="Audio_Opening" Placement="Top">
+                                <Flyout FlyoutPresenterStyle="{StaticResource AcrylicPanel}" ShouldConstrainToRootBounds="False" Opening="Audio_Opening" Placement="Top">
+                                    <Flyout.SystemBackdrop>
+                                        <DesktopAcrylicBackdrop />
+                                    </Flyout.SystemBackdrop>
                                     <StackPanel Width="320" Spacing="12">
                                         <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Audio" />
                                         <ListView x:Name="AudioTracks" MaxHeight="260" IsItemClickEnabled="True" ItemClick="Track_ItemClick" SingleSelectionFollowsFocus="False">
@@ -167,11 +200,9 @@
                 </Grid>
                 <!-- How far the video has been downloaded, behind the slider. -->
                 <Border x:Name="Buffered" Grid.Row="1" Width="0" Height="4" HorizontalAlignment="Left" VerticalAlignment="Center" Background="#80FFFFFF" CornerRadius="2" />
-                <Slider x:Name="Position" Grid.Row="1" VerticalAlignment="Center" AutomationProperties.Name="Position" IsEnabled="False" Maximum="1" StepFrequency="1000" ValueChanged="Position_ValueChanged">
-                    <Slider.ThumbToolTipValueConverter>
-                        <c:TimeConverter />
-                    </Slider.ThumbToolTipValueConverter>
-                </Slider>
+                <Slider x:Name="Position" Grid.Row="1" VerticalAlignment="Center" AutomationProperties.Name="Position" IsEnabled="False" IsThumbToolTipEnabled="False" Maximum="1" PointerExited="Position_PointerExited" StepFrequency="1000" ValueChanged="Position_ValueChanged" />
+                <!-- Where chapters begin. -->
+                <Canvas x:Name="Marks" Grid.Row="1" Height="10" VerticalAlignment="Center" IsHitTestVisible="False" />
                 <TextBlock x:Name="Elapsed" Grid.Row="2" HorizontalAlignment="Left" FontWeight="SemiBold" Text="00:00" />
                 <TextBlock x:Name="Remaining" Grid.Row="2" HorizontalAlignment="Right" FontWeight="SemiBold" />
             </Grid>
@@ -206,7 +237,26 @@
         </Grid>
 
         <!-- Also there while the other controls rest. -->
-        <Button x:Name="SkipButton" Margin="0,0,28,150" Padding="20,10" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#B3202020" Click="Skip_Click" Visibility="Collapsed" />
+        <StackPanel Margin="0,0,28,150" HorizontalAlignment="Right" VerticalAlignment="Bottom" Orientation="Horizontal" Spacing="8">
+            <Button x:Name="SkipButton" Padding="20,10" Background="#B3202020" Click="Skip_Click" Visibility="Collapsed" />
+            <Button x:Name="NextButton" Padding="20,10" Click="Next_Click" Style="{StaticResource AccentButtonStyle}" ToolTipService.ToolTip="Next episode (N)" Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <FontIcon FontSize="16" Glyph="&#xE893;" />
+                    <TextBlock Text="Next episode" />
+                </StackPanel>
+            </Button>
+        </StackPanel>
+
+        <!-- What is at the place under the pointer. -->
+        <Border x:Name="Hover" Padding="4" HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="#E6202020" CornerRadius="{StaticResource OverlayCornerRadius}" IsHitTestVisible="False" Visibility="Collapsed">
+            <StackPanel>
+                <Border x:Name="HoverFrame" CornerRadius="4" Visibility="Collapsed">
+                    <Image x:Name="HoverPicture" Width="240" Height="136" Stretch="Uniform" />
+                </Border>
+                <TextBlock x:Name="HoverChapter" MaxWidth="240" Margin="8,4,8,0" HorizontalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                <TextBlock x:Name="HoverTime" Margin="8,2,8,4" HorizontalAlignment="Center" FontWeight="SemiBold" />
+            </StackPanel>
+        </Border>
 
         <!-- The few controls that fit when the player is small. -->
         <Grid x:Name="SmallControls" Background="#80000000" Opacity="0" Visibility="Collapsed">

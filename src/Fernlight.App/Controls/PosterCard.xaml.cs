@@ -4,6 +4,7 @@ using Fernlight.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 
 namespace Fernlight.App.Controls;
@@ -22,9 +23,23 @@ public sealed partial class PosterCard : UserControl
             Highlight(false);
             // Home keeps its cards while the settings change.
             if (_look != Look) Show();
+            else ShowBadges();
+            App.Services.Library.Changed += Library_Changed;
+            TitleActions.Marked += ShowBadges;
             if (Media is { } media) PosterMotion.Land(this, media, Art);
         };
+        Unloaded += (_, _) =>
+        {
+            App.Services.Library.Changed -= Library_Changed;
+            TitleActions.Marked -= ShowBadges;
+        };
     }
+
+    /// <summary>The Library page does not need to say what is in the library.</summary>
+    public bool HidesSaved { get; set; }
+
+    // A sync changes the library on another thread.
+    private void Library_Changed() => DispatcherQueue.TryEnqueue(ShowBadges);
 
     private (int, int, bool) _look;
 
@@ -67,30 +82,99 @@ public sealed partial class PosterCard : UserControl
         Artwork.Show(Picture, progress is null ? media.Poster : EpisodePictures.Known(progress), Artwork.WidthFor(shape));
         if (progress is not null) _ = ShowEpisodeAsync(progress);
         Caption.Text = media.Name;
-        Detail.Text = progress is null ? Ui.Join(media.ReleaseInfo, media.Rating is { } r ? $"★ {r}" : null) : Ui.Subtitle(progress);
-        Watched.Visibility = Ui.When(progress is { Fraction: > 0 });
-        Watched.Value = progress?.Fraction ?? 0;
-        Badge.Visibility = Watched.Visibility;
-        BadgeText.Text = $"{Math.Max(1, (int)(Watched.Value * 100))}% watched";
-        AutomationProperties.SetName(Card, Ui.Join(media.Name, Detail.Text));
+        Detail.Text = progress is null ? Ui.Join(media.ReleaseInfo, media.Rating is { } r ? $"★ {r}" : null)
+            : progress.EpisodeTitle is { Length: > 0 } title ? title : media.ReleaseInfo ?? "";
+        ShowProgress(progress);
+        ShowBadges();
+        AutomationProperties.SetName(Card, Ui.Join(media.Name, progress is null ? Detail.Text : Ui.Subtitle(progress)));
         ToolTipService.SetToolTip(Card, media.Name);
+    }
 
-        if (progress is null)
+    /// <summary>The bar and the time that is left, on the picture.</summary>
+    private void ShowProgress(ProgressEntry? entry)
+    {
+        Progress.Visibility = Ui.When(entry is not null);
+        if (entry is null) return;
+        EpisodeText.Text = entry.Number is null ? "" : $"S{entry.Season ?? 1} E{entry.Number}";
+        LeftText.Text = Ui.IsNext(entry) ? "Up next" : Ui.Left(entry);
+        Track.Visibility = Ui.When(entry.Fraction > 0);
+        Watched.Width = Math.Max(Watched.MinWidth, (Art.Width - Progress.Padding.Left - Progress.Padding.Right) * entry.Fraction);
+    }
+
+    private void ShowBadges()
+    {
+        var plain = Item as MediaItem;
+        SavedBadge.Visibility = Ui.When(plain is not null && !HidesSaved && App.Services.Library.Contains(plain));
+        WatchedBadge.Visibility = Ui.When(plain is not null && TitleActions.IsWatched(plain));
+    }
+
+    private void Card_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    {
+        if (Media is not { } media) return;
+        args.Handled = true;
+        var menu = Menu(media, Item as ProgressEntry);
+        if (args.TryGetPosition(Card, out var at)) menu.ShowAt(Card, new FlyoutShowOptions { Position = at });
+        else menu.ShowAt(Card);
+    }
+
+    private MenuFlyout Menu(MediaItem media, ProgressEntry? progress)
+    {
+        var menu = new MenuFlyout();
+        void Add(string text, string glyph, Action choose) => menu.Items.Add(TitleActions.Item(text, glyph, choose));
+
+        Add(progress is null || Ui.IsNext(progress) ? "Play" : "Resume", "\uE768", () => Play(false));
+        Add("Choose a source", "\uE8AB", () => Play(true));
+        Add("Show details", "\uE946", () => ShowDetails(media));
+        if (media.Type is not ("movie" or "series"))
         {
-            Card.ContextFlyout = null;
-            return;
+            AddForget();
+            return menu;
         }
-        var details = new MenuFlyoutItem { Text = "Show details", Icon = new SymbolIcon(Symbol.List) };
-        details.Click += (_, _) => ShowDetails(media);
-        var play = new MenuFlyoutItem { Text = "Choose a source", Icon = new SymbolIcon(Symbol.Play) };
-        play.Click += (_, _) => App.Shell.Resume(progress, ask: true);
-        var forget = new MenuFlyoutItem { Text = "Remove from Continue watching", Icon = new SymbolIcon(Symbol.Delete) };
-        forget.Click += (_, _) =>
+
+        menu.Items.Add(new MenuFlyoutSeparator());
+        var saved = App.Services.Library.Contains(media);
+        Add(saved ? "Remove from library" : "Add to library", saved ? "\uE738" : "\uE710", () => App.Services.Library.Toggle(media, DateTimeOffset.Now));
+        var lists = new MenuFlyoutSubItem { Text = saved ? "Move to list" : "Add to list", Icon = new FontIcon { Glyph = "\uE8FD" } };
+        foreach (var choice in TitleActions.Lists(media)) lists.Items.Add(choice);
+        menu.Items.Add(lists);
+
+        menu.Items.Add(new MenuFlyoutSeparator());
+        var series = media.Type == "series";
+        if (progress is { Number: not null })
         {
-            if (progress is not { PositionMs: 0, DurationMs: 0 }) App.Services.Progress.Forget(media);
-            else App.Services.HideNext(progress);
-        };
-        Card.ContextFlyout = new MenuFlyout { Items = { details, play, forget } };
+            var target = new PlaybackTarget(progress.Item, progress.VideoId, new Episode
+            {
+                Id = progress.VideoId, Title = progress.EpisodeTitle ?? "", Season = progress.Season, Number = progress.Number,
+            });
+            Add("Mark this episode as watched", "\uE73E", () => TitleActions.Mark([target], true));
+        }
+        var watched = TitleActions.IsWatched(media);
+        if (!watched) Add(series ? "Mark all episodes as watched" : "Mark as watched", "\uE73E", () => Mark(true));
+        if (watched || (series && App.Services.Progress.For(media).Any(p => p.Completed)))
+            Add(series ? "Mark all episodes as not watched" : "Mark as not watched", "\uE711", () => Mark(false));
+        AddForget();
+        return menu;
+
+        void Play(bool ask)
+        {
+            if (progress is not null) App.Shell.Resume(progress, ask);
+            else App.Shell.PlayTitle(media, ask);
+        }
+
+        async void Mark(bool on)
+        {
+            if (!await TitleActions.MarkAllAsync(media, on)) App.Shell.Tell("The episodes could not be looked up, so nothing was marked.");
+        }
+
+        void AddForget()
+        {
+            if (progress is null) return;
+            Add("Remove from Continue watching", "\uE74D", () =>
+            {
+                if (Ui.IsNext(progress)) App.Services.HideNext(progress);
+                else App.Services.Progress.Forget(media);
+            });
+        }
     }
 
     private async Task ShowEpisodeAsync(ProgressEntry entry)

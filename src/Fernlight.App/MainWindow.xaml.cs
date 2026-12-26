@@ -10,6 +10,8 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Gaming.Input;
 using Windows.Graphics;
 using Windows.System;
 
@@ -44,14 +46,23 @@ public sealed partial class MainWindow : Window
         };
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
         AppWindow.Resize(new SizeInt32(Math.Min(1600, area.Width * 4 / 5), Math.Min(1000, area.Height * 4 / 5)));
+        RestorePlace();
+        _taskbar = new Taskbar(WinRT.Interop.WindowNative.GetWindowHandle(this));
 
         ApplyTheme();
         ColorWindowButtons();
         HandPointer.Attach(Root);
         Activated += Window_Activated;
-        AppWindow.Changed += (_, _) => _player?.Dock();
+        AppWindow.Changed += (_, args) =>
+        {
+            if (args.DidPositionChange || args.DidSizeChange || args.DidPresenterChange) NotePlace();
+            _player?.Dock();
+        };
+        GameController.Attach(this, Pad_Pressed);
         Closed += (_, _) =>
         {
+            SavePlace();
+            Notifications.Stop();
             ClosePlayer();
             _tray?.Hide();
             App.Services.Downloads.Changed -= Downloads_Changed;
@@ -91,6 +102,7 @@ public sealed partial class MainWindow : Window
         _tray ??= new TrayIcon(WinRT.Interop.WindowNative.GetWindowHandle(this), Path.Combine(AppContext.BaseDirectory, "Assets", "Fernlight.ico"), ComeForward, Quit);
         if (!_tray.Show()) return false;
         ClosePlayer();
+        SavePlace();
         AppWindow.Hide();
         return true;
     }
@@ -116,12 +128,20 @@ public sealed partial class MainWindow : Window
 
     private void Downloads_Changed() => DispatcherQueue.TryEnqueue(ShowDownloads);
 
-    private void Download_Finished(Download download) => DispatcherQueue.TryEnqueue(() =>
-        _tray?.Tell("Ready to watch offline", Ui.Join(download.Item.Name, download.Target.Subtitle)));
+    private void Download_Finished(Download download) => DispatcherQueue.TryEnqueue(async () =>
+    {
+        // Whoever is looking at the app sees it there.
+        if (_active) return;
+        var (title, text) = ("Ready to watch offline", Ui.Join(download.Item.Name, download.Target.Subtitle));
+        if (!await Notifications.ShowAsync(title, text, download.Item.Background ?? download.Item.Poster,
+            new Notifications.Choice("", ("do", "downloads")), new Notifications.Choice("Play", ("do", "download"), ("id", download.Id)))) _tray?.Tell(title, text);
+    });
 
     private void ShowDownloads()
     {
-        var active = App.Services.Downloads.All.Count(d => d.IsActive);
+        var running = App.Services.Downloads.All.Where(d => d.IsActive).ToList();
+        var active = running.Count;
+        _taskbar?.SetProgress(active > 0 ? running.Average(d => d.Fraction) : null);
         DownloadBadge.Value = Math.Max(1, active);
         DownloadBadge.Visibility = Ui.When(active > 0);
         DisplayAwake.SetSaving(active > 0);
@@ -131,6 +151,34 @@ public sealed partial class MainWindow : Window
     {
         _quitting = true;
         Close();
+    }
+
+    private readonly Taskbar? _taskbar;
+    private WindowPlace? _place;
+    private bool _active;
+
+    /// <summary>Where the window was when it was last closed, if that is still on a screen.</summary>
+    private void RestorePlace()
+    {
+        if (App.Services.Settings.Current.Window is not { } last) return;
+        var area = DisplayArea.GetFromRect(new RectInt32(last.X, last.Y, last.Width, last.Height), DisplayAreaFallback.Nearest).WorkArea;
+        _place = last.Within(new Box(area.X, area.Y, area.X + area.Width, area.Y + area.Height));
+        AppWindow.MoveAndResize(new RectInt32(_place.X, _place.Y, _place.Width, _place.Height));
+        if (_place.Maximized) _frame.Maximize();
+    }
+
+    /// <summary>Remembers the ordinary place also while the window is maximised.</summary>
+    private void NotePlace()
+    {
+        if (!AppWindow.IsVisible) return;
+        if (_frame.State == OverlappedPresenterState.Restored)
+            _place = new WindowPlace(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height, false);
+        else if (_place is not null && _frame.State == OverlappedPresenterState.Maximized) _place = _place with { Maximized = true };
+    }
+
+    private void SavePlace()
+    {
+        if (_place is not null) App.Services.Settings.Update(s => s with { Window = _place });
     }
 
     private static readonly TimeSpan SyncInterval = TimeSpan.FromMinutes(5);
@@ -184,6 +232,36 @@ public sealed partial class MainWindow : Window
             ?? new Episode { Id = entry.VideoId, Title = entry.EpisodeTitle ?? "", Season = entry.Season, Number = entry.Number };
         ShowSources(new SourcesRequest(new PlaybackTarget(entry.Item, episode?.Id ?? entry.VideoId, episode), episodes, ask));
     }
+
+    /// <summary>Plays a film, or the episode of a series to go on with.</summary>
+    public async void PlayTitle(MediaItem item, bool ask = false)
+    {
+        var details = await TitleActions.FindAsync(item);
+        if (TitleActions.Next(item, details) is { } target) ShowSources(new SourcesRequest(target, details?.Episodes ?? [], ask));
+        else Tell(details is null ? "None of your add-ons could say which episodes this series has." : "No episode of this series is out yet.");
+    }
+
+    /// <summary>Says something at the top of the page for a while.</summary>
+    public async void Tell(string message)
+    {
+        (Notice.Message, Notice.IsOpen) = (message, true);
+        await Task.Delay(TimeSpan.FromSeconds(8));
+        if (Notice.Message == message) Notice.IsOpen = false;
+    }
+
+    private NewVersion? _update;
+
+    public void ShowUpdate(NewVersion update)
+    {
+        _update = update;
+        (UpdateNotice.Message, UpdateNotice.IsOpen) = ($"Fernlight {update.Version} can be downloaded.", true);
+    }
+
+    private async void Update_Click(object sender, RoutedEventArgs e) => await Launcher.LaunchUriAsync(_update!.Page);
+
+    private void UpdateNotice_CloseButtonClick(InfoBar sender, object args) => App.Services.Settings.Update(s => s with { UpdateIgnored = _update!.Version });
+
+    public void ShowPerson(Person person) => Pages.Navigate(typeof(CatalogPage), person);
 
     public void ShowCatalog(CatalogRef catalog) => Pages.Navigate(typeof(CatalogPage), catalog);
 
@@ -309,13 +387,15 @@ public sealed partial class MainWindow : Window
             App.Services.Sources.Remember(request.Target, source, DateTimeOffset.Now);
         var before = _player;
         if (!stay) before?.Close();
-        if (App.Services.Settings.Current.UseOtherPlayer && OtherPlayer.CanPlay(request.Url, request.Source) && OtherPlayer.Play(request.Url)) return;
+        if (App.Services.Settings.Current.UseOtherPlayer && OtherPlayer.CanPlay(request.Url, request.Source)
+            && OtherPlayer.Play(request.Url, request.Target, App.Services.Progress.ResumePosition(request.Target))) return;
         var player = _player = new PlayerWindow(this, request);
         player.Left += () => PlayerLeft?.Invoke();
         player.Closed += (_, _) =>
         {
             if (ReferenceEquals(player, _player)) _player = null;
             PlayerLeft?.Invoke();
+            UpdateJumpList();
         };
         if (stay && before is not null) player.TakeOver(before);
         else player.Activate();
@@ -365,7 +445,176 @@ public sealed partial class MainWindow : Window
         Nav.Visibility = SearchBox.Visibility = Visibility.Visible;
         Bar.IsPaneToggleButtonVisible = true;
         Nav.SelectedItem = Nav.MenuItems[0];
+        UpdateJumpList();
+        _ = LookForNewsAsync();
+        if (_request is { } request)
+        {
+            _request = null;
+            // App.Shell does not exist before the constructor has ended.
+            DispatcherQueue.TryEnqueue(() => Open(request));
+        }
     }
+
+    private void UpdateJumpList() => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, JumpList.Update);
+
+    // Opening from outside the app
+
+    private OpenRequest? _request;
+
+    /// <summary>Opens what Windows started the app with.</summary>
+    public void Open(OpenRequest request)
+    {
+        if (!_started) _request = request; // After the question about the profile.
+        else if (request.File is { } file) OpenFile(file);
+        else if (App.Services.Progress.ContinueWatching().FirstOrDefault(p => p.Key == request.ResumeKey) is { } entry) Resume(entry);
+        else Tell("That title is no longer in Continue watching.");
+    }
+
+    public void OpenFile(string path)
+    {
+        if (!File.Exists(path)) Tell($"There is no file {path}");
+        else if (!OpenRequest.IsVideo(path)) Tell($"Fernlight does not open files like {Path.GetFileName(path)}");
+        else PlayLoose(new Uri(path).AbsoluteUri, Path.GetFileName(path));
+    }
+
+    private void Root_DragOver(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        e.AcceptedOperation = DataPackageOperation.Copy;
+        e.DragUIOverride.Caption = "Play in Fernlight";
+    }
+
+    private async void Root_Drop(object sender, DragEventArgs e)
+    {
+        if (e.DataView.Contains(StandardDataFormats.StorageItems) && (await e.DataView.GetStorageItemsAsync()).FirstOrDefault()?.Path is { Length: > 0 } path) OpenFile(path);
+    }
+
+    /// <summary>The user clicked a notification.</summary>
+    public async void OpenNotification(IDictionary<string, string> choice)
+    {
+        ComeForward();
+        if (!_started || !choice.TryGetValue("do", out var action)) return;
+        if (action == "downloads") ShowDownloadsPage();
+        else if (action == "download")
+        {
+            if (App.Services.Downloads.All.FirstOrDefault(d => d.Id == choice["id"]) is { IsPlayable: true } download) Play(download);
+            else ShowDownloadsPage();
+        }
+        else if (action is "details" or "episode")
+        {
+            var item = new MediaItem { Id = choice["id"], Type = "series", Name = choice["name"] };
+            item = App.Services.Library.Find(item)?.Item ?? App.Services.Progress.For(item).FirstOrDefault()?.Item ?? item;
+            if (action == "details")
+            {
+                ShowDetails(item);
+                return;
+            }
+            var details = await TitleActions.FindAsync(item);
+            if (details?.Episodes.FirstOrDefault(x => x.Id == choice["episode"]) is { } episode)
+                ShowSources(new SourcesRequest(new PlaybackTarget(item, episode.Id, episode), details.Episodes));
+            else ShowDetails(item);
+        }
+    }
+
+    // News
+
+    private static readonly TimeSpan NewsInterval = TimeSpan.FromHours(1), FirstNews = TimeSpan.FromSeconds(20);
+    private const int MaxNews = 3;
+
+    /// <summary>Looks for a new version once a day, and for new episodes every hour, as long as the app runs.</summary>
+    private async Task LookForNewsAsync()
+    {
+        await Task.Delay(FirstNews);
+        while (!_quitting)
+        {
+            try
+            {
+                await LookForVersionAsync();
+                await LookForEpisodesAsync();
+            }
+            catch (Exception error) { Log.Write(error); } // The next hour brings another try.
+            await Task.Delay(NewsInterval);
+        }
+    }
+
+    private async Task LookForVersionAsync()
+    {
+        var settings = App.Services.Settings;
+        if (!settings.Current.CheckUpdates || DateTimeOffset.Now - settings.Current.UpdateCheckedAt < Updates.Interval) return;
+        settings.Update(s => s with { UpdateCheckedAt = DateTimeOffset.Now });
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        try
+        {
+            if (await Updates.FindAsync(App.Services.ServiceHttp, AppServices.Version, limit.Token) is { } update && update.Version != settings.Current.UpdateIgnored) ShowUpdate(update);
+        }
+        catch (Exception error) when (error is ServiceException or OperationCanceledException) { }
+    }
+
+    private static async Task LookForEpisodesAsync()
+    {
+        var settings = App.Services.Settings;
+        if (!settings.Current.NotifyEpisodes) return;
+        var (told, now) = (settings.Current.EpisodesToldAt, DateTimeOffset.Now);
+        if (told == default)
+        {
+            // From now on. What came out before is no news.
+            settings.Update(s => s with { EpisodesToldAt = now });
+            return;
+        }
+        await App.Services.Addons.EnsureLoadedAsync();
+        var series = EpisodeCalendar.Followed(App.Services.Library.Entries.Where(l => l.List is not (WatchStatus.Dropped or WatchStatus.OnHold)), App.Services.Progress.All, now);
+        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var (episodes, _) = await App.Services.Calendar.GetAsync(series, limit.Token);
+        settings.Update(s => s with { EpisodesToldAt = now });
+        // One for each series, because a whole season can come out at once.
+        var news = EpisodeCalendar.News(episodes, told, App.Services.Progress.All, now).GroupBy(a => a.Series.Id).ToList();
+        foreach (var group in news.Take(MaxNews))
+        {
+            var airing = group.First();
+            var text = group.Count() == 1 ? Ui.Join(airing.Episode.Label, airing.Episode.Title) : $"{group.Count()} new episodes";
+            (string, string)[] about = [("id", airing.Series.Id), ("name", airing.Series.Name), ("episode", airing.Episode.Id)];
+            await Notifications.ShowAsync(airing.Series.Name, text, airing.Episode.Thumbnail ?? airing.Series.Background ?? airing.Series.Poster,
+                new Notifications.Choice("", [("do", "details"), .. about]), new Notifications.Choice("Play", [("do", "episode"), .. about]), new Notifications.Choice("Show details", [("do", "details"), .. about]));
+        }
+        if (news.Count > MaxNews) await Notifications.ShowAsync("More new episodes", string.Join(", ", news.Skip(MaxNews).Select(g => g.First().Series.Name)), null, new Notifications.Choice("", ("do", "")));
+    }
+
+    // Game controller
+
+    private void Pad_Pressed(GamepadButtons button)
+    {
+        var popups = VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Where(p => p.Child is not (null or ToolTip)).ToList();
+        var focused = FocusManager.GetFocusedElement(Root.XamlRoot);
+        // Menus and lists know what to do with the arrow keys themselves.
+        var own = focused is MenuFlyoutItemBase or ComboBoxItem or ListViewItem;
+        switch (button)
+        {
+            case GamepadButtons.DPadUp: Move(FocusNavigationDirection.Up, VirtualKey.Up); break;
+            case GamepadButtons.DPadDown: Move(FocusNavigationDirection.Down, VirtualKey.Down); break;
+            case GamepadButtons.DPadLeft: Move(FocusNavigationDirection.Left, VirtualKey.Left); break;
+            case GamepadButtons.DPadRight: Move(FocusNavigationDirection.Right, VirtualKey.Right); break;
+            case GamepadButtons.A: GameController.Press(own || focused is TextBox ? VirtualKey.Enter : VirtualKey.Space); break;
+            case GamepadButtons.X or GamepadButtons.Menu when focused is not null && popups.Count == 0: GameController.Press(VirtualKey.Application); break;
+            case GamepadButtons.B when popups.Count > 0: GameController.Press(VirtualKey.Escape); break;
+            case GamepadButtons.B: GoBack(); break;
+            case GamepadButtons.Y when popups.Count == 0 && _started: SearchBox.Focus(FocusState.Keyboard); break;
+        }
+
+        void Move(FocusNavigationDirection direction, VirtualKey key)
+        {
+            if (own || (focused is Slider && key is VirtualKey.Left or VirtualKey.Right))
+            {
+                GameController.Press(key);
+                return;
+            }
+            var within = popups.Count > 0 ? popups[0].Child : Root;
+            var next = focused is null ? FocusManager.FindFirstFocusableElement(within)
+                : FocusManager.FindNextElement(direction, new FindNextElementOptions { SearchRoot = within });
+            if (next is not null) _ = FocusManager.TryFocusAsync(next, FocusState.Keyboard);
+        }
+    }
+
+    private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e) => e.Handled = GameController.IsPadKey(e.Key);
 
     public void ShowDownloadsPage() => Nav.SelectedItem = Nav.MenuItems[3];
 
@@ -379,6 +628,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Catches up with other devices at startup and when the user comes back to the app.</summary>
     private async void Window_Activated(object sender, WindowActivatedEventArgs args)
     {
+        _active = args.WindowActivationState != WindowActivationState.Deactivated;
         if (!_started || args.WindowActivationState == WindowActivationState.Deactivated || DateTimeOffset.Now - _lastSync < SyncInterval) return;
         _lastSync = DateTimeOffset.Now;
         await App.Services.Sync.SyncAsync();
@@ -499,7 +749,7 @@ public sealed partial class MainWindow : Window
                 break;
             case ContentDialogResult.Secondary:
                 var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(AppWindow.Id);
-                foreach (var extension in (string[])[".mkv", ".mp4", ".m4v", ".webm", ".avi", ".mov", ".ts", ".m2ts"])
+                foreach (var extension in OpenRequest.VideoTypes)
                     picker.FileTypeFilter.Add(extension);
                 if (await picker.PickSingleFileAsync() is { } file) PlayLoose(new Uri(file.Path).AbsoluteUri, Path.GetFileName(file.Path));
                 break;

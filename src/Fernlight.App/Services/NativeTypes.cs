@@ -24,5 +24,15 @@ internal static class NativeTypes
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(MenuFlyoutItem))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Image))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(ToolTip))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(MenuFlyoutItemBase))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(MenuFlyoutSubItem))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(RadioMenuFlyoutItem))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(ToggleMenuFlyoutItem))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(ComboBoxItem))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(ListViewItem))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Slider))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TextBox))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(MenuFlyout))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Flyout))]
     public static void Keep() { }
 }

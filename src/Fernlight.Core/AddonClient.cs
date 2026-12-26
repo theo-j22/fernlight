@@ -13,7 +13,7 @@ public sealed class AddonClient(HttpClient http)
     public static HttpClient CreateHttpClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(25), MaxResponseContentBufferSize = MaxResponseBytes };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Fernlight/0.5");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Fernlight/0.6");
         return client;
     }
 
@@ -25,6 +25,7 @@ public sealed class AddonClient(HttpClient http)
         var (addon, catalog) = source;
         List<(string, string)> extra = [];
         if (search is not null) extra.Add(("search", search));
+        if (search is null) genre ??= catalog.DefaultGenre;
         if (genre is not null) extra.Add(("genre", genre));
         if (skip > 0) extra.Add(("skip", skip.ToString()));
 
