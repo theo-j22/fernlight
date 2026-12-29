@@ -53,6 +53,12 @@ public sealed partial class MainWindow : Window
         ColorWindowButtons();
         HandPointer.Attach(Root);
         MouseKeys.Attach(Root, GoBack, GoForward);
+        // The keys for back and forward that some keyboards have. XAML knows their names only while it is compiled.
+        KeyboardAccelerator back = new() { Key = Windows.System.VirtualKey.GoBack }, forward = new() { Key = Windows.System.VirtualKey.GoForward };
+        back.Invoked += BackKey;
+        forward.Invoked += ForwardKey;
+        Root.KeyboardAccelerators.Add(back);
+        Root.KeyboardAccelerators.Add(forward);
         Activated += Window_Activated;
         AppWindow.Changed += (_, args) =>
         {

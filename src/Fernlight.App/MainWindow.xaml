@@ -15,8 +15,6 @@
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="BackKey" />
             <KeyboardAccelerator Key="Right" Modifiers="Menu" Invoked="ForwardKey" />
-            <KeyboardAccelerator Key="GoBack" Invoked="BackKey" />
-            <KeyboardAccelerator Key="GoForward" Invoked="ForwardKey" />
             <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="FindKey" />
         </Grid.KeyboardAccelerators>
 
