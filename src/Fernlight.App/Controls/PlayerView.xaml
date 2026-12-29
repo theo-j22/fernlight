@@ -126,6 +126,32 @@
                                 </Flyout>
                             </Button.Flyout>
                         </Button>
+                        <Button x:Name="SuggestionsButton" AutomationProperties.Name="Suggested videos" Style="{StaticResource PlayerButton}" ToolTipService.ToolTip="Suggested videos" Visibility="Collapsed">
+                            <FontIcon FontSize="22" Glyph="&#xE8FD;" />
+                            <Button.Flyout>
+                                <Flyout FlyoutPresenterStyle="{StaticResource AcrylicPanel}" ShouldConstrainToRootBounds="False" Opening="Suggestions_Opening" Placement="Top">
+                                    <Flyout.SystemBackdrop>
+                                        <DesktopAcrylicBackdrop />
+                                    </Flyout.SystemBackdrop>
+                                    <StackPanel Spacing="12">
+                                        <ToggleSwitch x:Name="PlaysNext" Header="Play the next video by itself" Toggled="PlaysNext_Toggled" />
+                                        <TextBlock x:Name="NoSuggestions" Text="YouTube has no suggestions for this video." TextWrapping="Wrap" Visibility="Collapsed" />
+                                        <ScrollViewer MaxHeight="420">
+                                            <ItemsRepeater ItemsSource="{x:Bind Suggestions}">
+                                                <ItemsRepeater.Layout>
+                                                    <StackLayout Spacing="8" />
+                                                </ItemsRepeater.Layout>
+                                                <ItemsRepeater.ItemTemplate>
+                                                    <DataTemplate x:DataType="x:Object">
+                                                        <c:YouTubeCard InPlayer="True" Item="{x:Bind}" />
+                                                    </DataTemplate>
+                                                </ItemsRepeater.ItemTemplate>
+                                            </ItemsRepeater>
+                                        </ScrollViewer>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
                         <Button x:Name="SubtitleButton" AutomationProperties.Name="Subtitles" Style="{StaticResource PlayerButton}" ToolTipService.ToolTip="Subtitles">
                             <FontIcon FontSize="22" Glyph="&#xED1E;" />
                             <Button.Flyout>
@@ -242,7 +268,7 @@
             <Button x:Name="NextButton" Padding="20,10" Click="Next_Click" Style="{StaticResource AccentButtonStyle}" ToolTipService.ToolTip="Next episode (N)" Visibility="Collapsed">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <FontIcon FontSize="16" Glyph="&#xE893;" />
-                    <TextBlock Text="Next episode" />
+                    <TextBlock x:Name="NextText" Text="Next episode" />
                 </StackPanel>
             </Button>
         </StackPanel>
@@ -283,8 +309,10 @@
                 <TextBlock x:Name="FinishedText" MaxWidth="460" Style="{StaticResource BodyStrongTextBlockStyle}" TextAlignment="Center" TextWrapping="Wrap" />
                 <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="8">
                     <Button x:Name="FinishedAction" Click="FinishedAction_Click" Style="{StaticResource AccentButtonStyle}" />
+                    <Button x:Name="FinishedStop" Click="FinishedStop_Click" Content="Cancel" Visibility="Collapsed" />
                     <Button Click="Close_Click" Content="Close" />
                 </StackPanel>
+                <StackPanel x:Name="FinishedCards" HorizontalAlignment="Center" Orientation="Horizontal" Spacing="4" Visibility="Collapsed" />
             </StackPanel>
         </Border>
     </Grid>

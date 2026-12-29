@@ -128,6 +128,7 @@ internal sealed class VlcEngine : VideoEngine
         if (request.SubtitleTrack is >= 0 and var subtitle) options.Add($":sub-track-id={subtitle}");
 
         using var media = new Media(_vlc, new Uri(request.Url), VlcOptions.Of(request.Headers, options));
+        if (request.SoundUrl is { } sound) media.AddSlave(MediaSlaveType.Audio, 4, sound);
         if (request.AddonSubtitle is { } file) media.AddSlave(MediaSlaveType.Subtitle, 4, file.Url);
         _player.Play(media);
     }

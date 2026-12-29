@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
 using Fernlight.App.Playback;
 using Fernlight.App.Services;
@@ -24,6 +25,8 @@ public sealed record PlayerRequest(PlaybackTarget Target, string Url, StreamSour
 {
     /// <summary>The source is the one from last time, whose link may have expired.</summary>
     public bool IsReused { get; init; }
+    /// <summary>What to play from YouTube, which then takes the place of an address.</summary>
+    public YouTubeVideo? Video { get; init; }
     /// <summary>The video is a file on this PC.</summary>
     public bool IsLocal => Url.StartsWith("file:", StringComparison.OrdinalIgnoreCase);
     /// <summary>How many episodes have followed by themselves since the user last did something.</summary>
@@ -46,7 +49,7 @@ public sealed partial class PlayerView : UserControl
 {
     private const long JumpMs = 10_000;
     private static readonly TimeSpan SaveInterval = TimeSpan.FromSeconds(10);
-    private const int MaxUnattended = 3;
+    private const int MaxUnattended = 3, MaxUnattendedVideos = 15, MaxFinishedCards = 3;
     private static readonly TimeSpan NextDelay = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan NextSearch = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan HideDelay = TimeSpan.FromSeconds(3);
@@ -64,6 +67,9 @@ public sealed partial class PlayerView : UserControl
 
     private VideoEngine? _engine;
     private TorrentVideo? _torrent;
+    private YouTubePlayback? _youTube;
+    private bool _openingYouTube;
+    private YouTubeVideo? _nextVideo;
     private readonly DateTimeOffset _opened = DateTimeOffset.Now;
     private Type? _tracksOf; // Track ids mean something only to the engine that gave them.
     private Task _closing = Task.CompletedTask; // Everything that is being stopped.
@@ -147,10 +153,16 @@ public sealed partial class PlayerView : UserControl
             if (!_faster) HoldBadge.Visibility = Visibility.Collapsed;
         };
         Position.AddHandler(PointerMovedEvent, new PointerEventHandler(Position_PointerMoved), true);
+        SuggestionsButton.Visibility = Ui.When(request.Video is not null);
+        if (request.Video is not null)
+        {
+            NextText.Text = "Next video";
+            ToolTipService.SetToolTip(NextButton, "Next video (N)");
+        }
         EpisodesButton.Visibility = Ui.When(request.Target.Episode is not null && request.Episodes is { Count: > 1 });
 
         _handle = WinRT.Interop.WindowNative.GetWindowHandle(window);
-        _media = new MediaControls(_handle, DispatcherQueue, request.Target, _next is not null, Media_Pressed, SeekTo);
+        _media = new MediaControls(_handle, DispatcherQueue, request.Target, _next is not null || request.Video is not null, Media_Pressed, SeekTo);
         _taskbar = new Taskbar(_handle)
         {
             Buttons = () =>
@@ -158,7 +170,7 @@ public sealed partial class PlayerView : UserControl
                 new("taskbar-back.ico", "Back 10 seconds", () => Skip(-JumpMs)),
                 _playing ? new("taskbar-pause.ico", "Pause", TogglePlay) : new("taskbar-play.ico", "Play", TogglePlay),
                 new("taskbar-forward.ico", "Forward 10 seconds", () => Skip(JumpMs)),
-                new("taskbar-next.ico", "Next episode", StartNext, _next is not null),
+                new("taskbar-next.ico", request.Video is null ? "Next episode" : "Next video", StartNext, HasNext),
             ],
         };
         GameController.Attach(window, Pad_Pressed);
@@ -169,6 +181,12 @@ public sealed partial class PlayerView : UserControl
         };
         foreach (var handle in (Grid[])[DragHandle, SmallDragHandle]) handle.SizeChanged += (_, _) => DragAreaMoved?.Invoke();
         _clock.Start();
+        // Its captions come with the video, and nobody else knows its id.
+        if (request.Video is { } video)
+        {
+            _ = LoadSuggestionsAsync(video);
+            return;
+        }
         _ = LoadSubtitlesAsync();
         if (App.Services.Settings.Current.SkipTimes) _ = LoadSkipsAsync();
     }
@@ -232,9 +250,101 @@ public sealed partial class PlayerView : UserControl
         CloseEngine();
         _hdr?.Dispose();
         if (_torrent is { } torrent) _ = _closing.ContinueWith(_ => torrent.DisposeAsync().AsTask(), TaskScheduler.Default);
+        if (_youTube is { } youTube) _ = _closing.ContinueWith(_ => youTube.Dispose(), TaskScheduler.Default);
         CastMenu.Items.Clear();
         _chromecasts.Clear();
         if (_chromecastSearch is { } search) _ = _closing.ContinueWith(_ => search.Close(), TaskScheduler.Default);
+    }
+
+    // Suggestions of YouTube
+
+    internal ObservableCollection<YouTubeItem> Suggestions { get; } = [];
+
+    private bool HasNext => _next is not null || _nextVideo is not null;
+
+    private async Task LoadSuggestionsAsync(YouTubeVideo video)
+    {
+        try
+        {
+            var found = await Task.Run(() => App.Services.YouTubeSuggestions.GetNextAsync(video.Id, _leaving.Token));
+            if (_left) return;
+            var watched = App.Services.Progress.YouTubeHistory().Select(p => p.VideoId).Append(video.Id).ToHashSet();
+            _nextVideo = YouTubeSuggestions.Next(found, watched);
+            // The one that plays next stands on top.
+            foreach (var item in found.OrderByDescending(v => v == _nextVideo).Where(v => v.Id != video.Id)) Suggestions.Add(item);
+        }
+        catch (ServiceException error) { Log.Write(error); } // The video plays without them.
+        catch (OperationCanceledException) { }
+    }
+
+    private void Suggestions_Opening(object? sender, object e)
+    {
+        PlaysNext.IsOn = App.Services.Settings.Current.YouTubeAutoNext;
+        NoSuggestions.Visibility = Ui.When(Suggestions.Count == 0);
+    }
+
+    private void PlaysNext_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (PlaysNext.IsOn != App.Services.Settings.Current.YouTubeAutoNext) App.Services.Settings.Update(s => s with { YouTubeAutoNext = PlaysNext.IsOn });
+    }
+
+    /// <summary>Counts down to the next video, or offers it.</summary>
+    private async Task GoOnAsync(YouTubeVideo next)
+    {
+        var unattended = _attended ? 0 : _request.Unattended;
+        var small = _mode != PlayerMode.Full;
+        if (!App.Services.Settings.Current.YouTubeAutoNext || unattended >= MaxUnattendedVideos)
+        {
+            if (small && !App.Services.Settings.Current.YouTubeAutoNext)
+            {
+                _over = true;
+                _window.Close();
+                return;
+            }
+            Offer(unattended >= MaxUnattendedVideos ? $"Are you still watching? Up next: {next.Title}" : $"Up next: {next.Title}");
+            return;
+        }
+        (_over, _choseNext) = (true, false);
+        if (!small)
+        {
+            Offer("");
+            FinishedStop.Visibility = Visibility.Visible;
+        }
+        try
+        {
+            for (var left = small ? 0 : (int)NextDelay.TotalSeconds; left > 0; left--)
+            {
+                FinishedText.Text = $"Up next in {left} s: {next.Title}";
+                await Task.Delay(1000, _leaving.Token);
+                if (_choseNext) return;
+            }
+            App.Shell.PlayYouTube(next, stay: true, unattended + 1);
+        }
+        catch (OperationCanceledException) { }
+
+        void Offer(string message)
+        {
+            Finish(message, "Play now");
+            FinishedAction.Tag = next;
+            ShowFinishedCards();
+        }
+    }
+
+    private void FinishedStop_Click(object sender, RoutedEventArgs e)
+    {
+        _choseNext = true;
+        FinishedStop.Visibility = Visibility.Collapsed;
+        FinishedText.Text = $"Up next: {_nextVideo?.Title}";
+    }
+
+    /// <summary>As many as there is room for.</summary>
+    private void ShowFinishedCards()
+    {
+        var width = 300 * App.Services.Settings.Current.PosterPercent / 100.0 + 16;
+        var count = ActualHeight < 520 ? 0 : Math.Clamp((int)((ActualWidth - 160) / width), 0, MaxFinishedCards);
+        FinishedCards.Children.Clear();
+        foreach (var item in Suggestions.Take(count)) FinishedCards.Children.Add(new YouTubeCard { InPlayer = true, Item = item });
+        FinishedCards.Visibility = Ui.When(FinishedCards.Children.Count > 0);
     }
 
     // Starting
@@ -270,6 +380,11 @@ public sealed partial class PlayerView : UserControl
             if (_torrent is null) _ = OpenTorrentAsync(link);
             return;
         }
+        if (_request.Video is { } video && _youTube is null)
+        {
+            if (!_openingYouTube) _ = OpenYouTubeAsync(video);
+            return;
+        }
         _shownStyle = App.Services.Settings.Current.Subtitles;
         if (CreateEngine() is not { } engine)
         {
@@ -290,6 +405,7 @@ public sealed partial class PlayerView : UserControl
         var settings = App.Services.Settings.Current;
         engine.Play(new VideoRequest(Url, _position)
         {
+            SoundUrl = _youTube?.SoundUrl,
             Headers = _source?.RequestHeaders ?? new Dictionary<string, string>(),
             AudioLanguages = settings.AudioLanguage,
             SubtitleLanguages = settings.SubtitleLanguage,
@@ -299,7 +415,7 @@ public sealed partial class PlayerView : UserControl
         });
     }
 
-    private string Url => _torrent?.Url ?? _source?.Url ?? _request.Url;
+    private string Url => _youTube?.PictureUrl ?? _torrent?.Url ?? _source?.Url ?? _request.Url;
 
     /// <summary>Asks a debrid service for a link, or adds what a media server wants to see.</summary>
     private async Task ResolveAsync(StreamSource source)
@@ -333,6 +449,46 @@ public sealed partial class PlayerView : UserControl
             Log.Write(error);
             if (!_left) Finish(error.Message, "Choose another source");
         }
+    }
+
+    private async Task OpenYouTubeAsync(YouTubeVideo video)
+    {
+        _openingYouTube = true;
+        try
+        {
+            var settings = App.Services.Settings.Current;
+            var opened = await Task.Run(() => App.Services.YouTube.OpenAsync(video.Id, settings.YouTubeHeight, video.IsLive, AppServices.CaptionFolder, _leaving.Token));
+            if (_left)
+            {
+                opened.Dispose();
+                return;
+            }
+            _youTube = opened;
+            if (opened.IsLive) _position = 0;
+            if (opened.Find(settings.SubtitleLanguage) is { } captions)
+            {
+                try { _chosenSubtitle = await opened.LoadAsync(captions, _leaving.Token); }
+                catch (ServiceException error) { Log.Write(error); } // It plays without them.
+            }
+            Open();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception error)
+        {
+            Log.Write(error);
+            if (!_left) Finish(error is ServiceException ? error.Message : "This video could not be opened.", "Try again");
+        }
+        finally { _openingYouTube = false; }
+    }
+
+    /// <summary>Goes on from the same place with a larger or smaller picture.</summary>
+    private async Task ChangeQualityAsync(int height)
+    {
+        if (_youTube is not { } youTube || _over) return;
+        App.Services.Settings.Update(s => s with { YouTubeHeight = height });
+        CloseEngine();
+        youTube.Choose(height);
+        await ReopenAsync();
     }
 
     private VideoEngine? CreateEngine()
@@ -434,7 +590,7 @@ public sealed partial class PlayerView : UserControl
         // Without a mark for the credits, the last moments have to do.
         var ending = skip is ("Skip credits", var credits) ? credits > _duration - 60_000
             : _duration > 0 && _duration - _position <= Math.Min(90_000, _duration / 20);
-        NextButton.Visibility = Ui.When(ending && _next is not null && _started && !_over && _mode == PlayerMode.Full && _tv is null && _chromecast is null
+        NextButton.Visibility = Ui.When(ending && HasNext && _started && !_over && _mode == PlayerMode.Full && _tv is null && _chromecast is null
             && App.Services.Settings.Current.OfferNext);
         ShowMarks();
         _media.ShowTime(_position, _duration);
@@ -506,6 +662,7 @@ public sealed partial class PlayerView : UserControl
     private void Save(bool ended)
     {
         _lastSave = DateTimeOffset.Now;
+        if (_youTube is { IsLive: true }) return; // It will not be there again.
         try { App.Services.Progress.Record(_request.Target, _position, _duration, ended, _lastSave); }
         catch (IOException error) { Log.Write(error); }
     }
@@ -518,6 +675,11 @@ public sealed partial class PlayerView : UserControl
             _ = CastToAsync(null);
             return;
         }
+        if (_request.Video is not null)
+        {
+            Finish("YouTube stopped sending this video.", "Try again");
+            return;
+        }
         App.Services.Resolver.Forget();
         if (_request.IsReused) App.Services.Sources.Forget(_request.Target);
         Finish(_request.IsReused ? "The source from last time does not work any more." : "This source could not be played.", "Choose another source");
@@ -525,8 +687,19 @@ public sealed partial class PlayerView : UserControl
 
     private void Ended()
     {
+        // To a player, a file that YouTube cuts off looks finished.
+        if (_youTube is { IsLive: false } && _duration > 0 && _position < _duration * 0.95 && _duration - _position > 15_000)
+        {
+            Failed();
+            return;
+        }
         Save(true);
         Report("stop", ended: true);
+        if (_nextVideo is { } video)
+        {
+            _ = GoOnAsync(video);
+            return;
+        }
         if (_next is not null && App.Services.Settings.Current.AutoNext && _tv is null && _chromecast is null)
         {
             var unattended = _attended ? 0 : _request.Unattended;
@@ -596,6 +769,12 @@ public sealed partial class PlayerView : UserControl
     private void StartNext()
     {
         if (_next is not null) StartEpisode(_next, NextButton.Visibility == Visibility.Visible);
+        else if (_nextVideo is not null)
+        {
+            if (!_over) Save(NextButton.Visibility == Visibility.Visible);
+            (_over, _choseNext) = (true, true); // So that closing this does not save the place again.
+            App.Shell.PlayYouTube(_nextVideo, stay: true);
+        }
     }
 
     /// <summary>Leaves this episode for another of the same series, from a source like this one.</summary>
@@ -615,6 +794,7 @@ public sealed partial class PlayerView : UserControl
         ShowPlaying(false);
         ShowWaiting();
         (FinishedText.Text, FinishedAction.Content, FinishedAction.Tag) = (message, action, null);
+        FinishedStop.Visibility = FinishedCards.Visibility = Visibility.Collapsed;
         FinishedAction.Visibility = Ui.WhenText(action);
         Finished.Visibility = Visibility.Visible;
         _window.SetMode(PlayerMode.Full);
@@ -709,6 +889,13 @@ public sealed partial class PlayerView : UserControl
         }
     }
 
+    /// <summary>Leaves full screen first, and then the player.</summary>
+    public void GoBack()
+    {
+        if (_window.IsFullScreen) ToggleFullScreen();
+        else _window.Close();
+    }
+
     private void Pad_Pressed(GamepadButtons button)
     {
         if (_left) return;
@@ -732,8 +919,7 @@ public sealed partial class PlayerView : UserControl
         switch (button)
         {
             case GamepadButtons.A: TogglePlay(); break;
-            case GamepadButtons.B when _window.IsFullScreen: ToggleFullScreen(); break;
-            case GamepadButtons.B: _window.Close(); break;
+            case GamepadButtons.B: GoBack(); break;
             case GamepadButtons.X: SwitchSubtitles(); break;
             case GamepadButtons.Y: StartNext(); break;
             case GamepadButtons.View or GamepadButtons.Menu: ToggleFullScreen(); break;
@@ -922,8 +1108,8 @@ public sealed partial class PlayerView : UserControl
 
     private void ShowPreview()
     {
-        // A torrent would have to fetch other parts than those that are needed next.
-        if (!App.Services.Settings.Current.Previews || _torrent is not null || _tv is not null || _chromecast is not null || !_started || EnergySaver.IsOn)
+        // A torrent would have to fetch other parts than those that are needed next, and YouTube does not like many requests.
+        if (!App.Services.Settings.Current.Previews || _torrent is not null || _youTube is not null || _tv is not null || _chromecast is not null || !_started || EnergySaver.IsOn)
         {
             HoverFrame.Visibility = Visibility.Collapsed;
             return;
@@ -1007,11 +1193,12 @@ public sealed partial class PlayerView : UserControl
                 return;
             }
             var (url, headers) = (Url, _source?.RequestHeaders ?? new Dictionary<string, string>());
+            var sound = _youTube?.SoundUrl;
             var delay = await Task.Run(async () =>
             {
                 VlcEngine.Load();
-                var sound = await SoundSample.ReadAsync(url, headers, start, length, System.IO.Path.Combine(AppServices.DataFolder, "sound"), SyncLimit, _leaving.Token);
-                return sound is null ? (Heard: false, Delay: null) : (Heard: true, Delay: SubtitleSync.FindDelay(sound.Samples, sound.StartMs, cues));
+                var sample = await SoundSample.ReadAsync(sound ?? url, headers, start, length, System.IO.Path.Combine(AppServices.DataFolder, "sound"), SyncLimit, _leaving.Token);
+                return sample is null ? (Heard: false, Delay: null) : (Heard: true, Delay: SubtitleSync.FindDelay(sample.Samples, sample.StartMs, cues));
             });
             if (_left || !ReferenceEquals(track, _chosenSubtitle)) return;
             if (delay.Delay is not { } found)
@@ -1075,7 +1262,7 @@ public sealed partial class PlayerView : UserControl
         ShowSyncArea();
     }
 
-    private IEnumerable<SubtitleTrack> OtherSubtitles() => (_source?.Subtitles ?? []).Concat(_addonSubtitles).DistinctBy(s => s.Url);
+    private IEnumerable<SubtitleTrack> OtherSubtitles() => (_source?.Subtitles ?? _youTube?.Captions ?? []).Concat(_addonSubtitles).DistinctBy(s => s.Url);
 
     /// <summary>Subtitles inside the video fit it already.</summary>
     private void ShowSyncArea()
@@ -1084,8 +1271,19 @@ public sealed partial class PlayerView : UserControl
         if (!_syncingSubtitles) SyncText.Visibility = Visibility.Collapsed;
     }
 
-    private void ChooseFile(SubtitleTrack track)
+    private async void ChooseFile(SubtitleTrack track)
     {
+        if (_youTube is { } youTube)
+        {
+            try { track = await youTube.LoadAsync(track, _leaving.Token); }
+            catch (OperationCanceledException) { return; }
+            catch (ServiceException error)
+            {
+                if (!_left) Tell(error.Message);
+                return;
+            }
+            if (_left) return;
+        }
         (_chosenSubtitle, _chosenSpu) = (track, null);
         _engine?.AddSubtitle(track);
         ShowSyncArea();
@@ -1119,6 +1317,7 @@ public sealed partial class PlayerView : UserControl
     {
         MoreMenu.Items.Clear();
         if (_next is not null) Add(MoreMenu.Items, $"Next episode: {_next.Label}", "\uE893", () => ChooseSource(_next));
+        if (_nextVideo is not null) Add(MoreMenu.Items, "Next video", "\uE893", StartNext);
         if (_request.Source is not null) Add(MoreMenu.Items, "Choose another source", "\uE8AB", () => ChooseSource(null));
         var here = _tv is null;
         if (_engine?.Chapters is { Count: > 1 } chapters)
@@ -1131,13 +1330,19 @@ public sealed partial class PlayerView : UserControl
                 Choice(list, $"{Clock(chapter.StartMs)}  {chapter.Name}", current, () => SeekTo(chapter.StartMs));
             }
         }
-        if (OtherPlayer.CanPlay(Url, _source) && _torrent is null)
+        if (OtherPlayer.CanPlay(Url, _source) && _torrent is null && _request.Video is null)
             Add(MoreMenu.Items, $"Open in {OtherPlayer.Name}", "\uE8A7", () =>
             {
                 Pause();
                 if (!OtherPlayer.Play(Url, _request.Target, _position)) Tell($"{OtherPlayer.Name} could not be opened.");
             });
 
+        if (_youTube is { Heights: { Count: > 1 } heights } youTube)
+        {
+            var qualities = Group("Quality", "\uE9E9");
+            foreach (var height in heights) Choice(qualities, $"{height}p", height == youTube.Height, () => _ = ChangeQualityAsync(height));
+        }
+        if (_request.Video is { } video) YouTubeActions.AddChannel(MoreMenu.Items, video, Tell, inPlayer: true);
         var speeds = Group("Speed", "\uEC4A");
         foreach (var speed in Speeds)
         {
@@ -1159,7 +1364,8 @@ public sealed partial class PlayerView : UserControl
         }
 
         MoreMenu.Items.Add(new MenuFlyoutSeparator());
-        Add(MoreMenu.Items, "Cast to a TV…", "\uEC15", () => CastMenu.ShowAt(MoreButton));
+        // The picture and the sound come apart, which TVs cannot put together.
+        if (_request.Video is null) Add(MoreMenu.Items, "Cast to a TV…", "\uEC15", () => CastMenu.ShowAt(MoreButton));
         if (here && _chromecast is null) Add(MoreMenu.Items, "Mini player in the app", "\uE8A7", () => _window.SetMode(PlayerMode.Mini));
         Add(MoreMenu.Items, _window.IsFullScreen ? "Leave full screen" : "Full screen", _window.IsFullScreen ? "\uE73F" : "\uE740", ToggleFullScreen);
 
@@ -1439,7 +1645,7 @@ public sealed partial class PlayerView : UserControl
             case VirtualKey.M: ToggleMute(); break;
             case VirtualKey.S: SwitchSubtitles(); break;
             case VirtualKey.A: SwitchAudio(); break;
-            case VirtualKey.N when _next is not null: StartNext(); break;
+            case VirtualKey.N when HasNext: StartNext(); break;
             case (VirtualKey)219: ChangeSpeed(-1); break; // [ on most keyboards
             case (VirtualKey)221: ChangeSpeed(1); break; // ]
             case VirtualKey.P when _mode == PlayerMode.Full && SmallWindowButton.IsEnabled: _window.SetMode(PlayerMode.PictureInPicture); break;
@@ -1508,7 +1714,14 @@ public sealed partial class PlayerView : UserControl
     }
 
     private void Skip_Click(object sender, RoutedEventArgs e) => SeekTo(_skipTo);
-    private void FinishedAction_Click(object sender, RoutedEventArgs e) => ChooseSource(FinishedAction.Tag as Episode);
+
+    private void FinishedAction_Click(object sender, RoutedEventArgs e)
+    {
+        _choseNext = true;
+        if (_request.Video is { } video) App.Shell.PlayYouTube(FinishedAction.Tag as YouTubeVideo ?? video, stay: true);
+        else ChooseSource(FinishedAction.Tag as Episode);
+    }
+
     private void Small_Tapped(object sender, TappedRoutedEventArgs e) => _window.SetMode(PlayerMode.Full);
     private void Expand_Click(object sender, RoutedEventArgs e) => _window.SetMode(PlayerMode.Full);
     private void Close_Click(object sender, RoutedEventArgs e) => _window.Close();

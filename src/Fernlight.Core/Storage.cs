@@ -260,6 +260,16 @@ public sealed record AppSettings
     /// <summary>Change the refresh rate of the screen to suit the video, in full screen.</summary>
     public bool MatchRefreshRate { get; init; }
     public SourceOrder SourceOrder { get; init; }
+    /// <summary>How high the picture of a YouTube video may be, in pixels.</summary>
+    public int YouTubeHeight { get; set; } = 1080;
+    /// <summary>Go on with what YouTube suggests when a video ends.</summary>
+    public bool YouTubeAutoNext { get; set; } = true;
+    /// <summary>Play a video without sound while the mouse rests on its picture.</summary>
+    public bool YouTubeHoverPlay { get; set; } = true;
+    /// <summary>Show YouTube on Home, in Continue watching and in the search, together with everything else.</summary>
+    public bool UnifyYouTube { get; init; }
+    /// <summary>Look up episodes that the add-on does not list yet.</summary>
+    public bool ShowUpcoming { get; set; } = true;
     /// <summary>The tags chosen in the source list, as <see cref="SourceTag.Key"/>.</summary>
     public IReadOnlyList<string> SourceFilters { get; set; } = [];
     /// <summary>Look at GitHub once a day for a newer version.</summary>

@@ -15,6 +15,7 @@ namespace Fernlight.Core;
 [JsonSerializable(typeof(List<PendingChange>))]
 [JsonSerializable(typeof(List<RememberedSource>))]
 [JsonSerializable(typeof(List<Download>))]
+[JsonSerializable(typeof(List<FollowedChannel>))]
 [JsonSerializable(typeof(RememberedSlides))]
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(AccountSession))]

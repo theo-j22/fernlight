@@ -130,6 +130,8 @@
                             </DataTemplate>
                         </ItemsRepeater.ItemTemplate>
                     </ItemsRepeater>
+                    <TextBlock x:Name="UpcomingSource" Margin="36,0" Style="{StaticResource Quiet}" Visibility="Collapsed" />
+                    <HyperlinkButton x:Name="UpcomingLink" Margin="25,0" Visibility="Collapsed" />
                 </StackPanel>
 
                 <StackPanel x:Name="AboutArea" Padding="36,0" Spacing="12" Visibility="Collapsed">

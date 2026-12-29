@@ -32,6 +32,7 @@ public sealed partial class PosterCard : UserControl
         {
             App.Services.Library.Changed -= Library_Changed;
             TitleActions.Marked -= ShowBadges;
+            HoverPreview.Stop(Art);
         };
     }
 
@@ -59,6 +60,9 @@ public sealed partial class PosterCard : UserControl
 
     private MediaItem? Media => Item as MediaItem ?? (Item as ProgressEntry)?.Item;
 
+    /// <summary>In Continue watching, a video of YouTube can stand among films and series.</summary>
+    private YouTubeVideo? Video => Item is ProgressEntry { Item.Type: YouTube.ItemType } entry ? YouTubeVideo.From(entry) : null;
+
     private void Show()
     {
         if (Media is not { } media) return;
@@ -79,26 +83,17 @@ public sealed partial class PosterCard : UserControl
         Labels.Visibility = Ui.When(!look.HideText || progress is not null);
         Card.Width = Art.Width + 12;
         Placeholder.Text = media.Name;
-        Artwork.Show(Picture, progress is null ? media.Poster : EpisodePictures.Known(progress), Artwork.WidthFor(shape));
-        if (progress is not null) _ = ShowEpisodeAsync(progress);
+        var video = Video;
+        Artwork.Show(Picture, video is not null ? video.Picture : progress is null ? media.Poster : EpisodePictures.Known(progress), video is null ? Artwork.WidthFor(shape) : (int)Math.Ceiling(Art.Width));
+        if (progress is not null && video is null) _ = ShowEpisodeAsync(progress);
         Caption.Text = media.Name;
         Detail.Text = progress is null ? Ui.Join(media.ReleaseInfo, media.Rating is { } r ? $"★ {r}" : null)
             : progress.EpisodeTitle is { Length: > 0 } title ? title : media.ReleaseInfo ?? "";
-        ShowProgress(progress);
+        Progress.Visibility = Ui.When(progress is not null);
+        if (progress is not null) Progress.Show(progress, Art.Width);
         ShowBadges();
         AutomationProperties.SetName(Card, Ui.Join(media.Name, progress is null ? Detail.Text : Ui.Subtitle(progress)));
         ToolTipService.SetToolTip(Card, media.Name);
-    }
-
-    /// <summary>The bar and the time that is left, on the picture.</summary>
-    private void ShowProgress(ProgressEntry? entry)
-    {
-        Progress.Visibility = Ui.When(entry is not null);
-        if (entry is null) return;
-        EpisodeText.Text = entry.Number is null ? "" : $"S{entry.Season ?? 1} E{entry.Number}";
-        LeftText.Text = Ui.IsNext(entry) ? "Up next" : Ui.Left(entry);
-        Track.Visibility = Ui.When(entry.Fraction > 0);
-        Watched.Width = Math.Max(Watched.MinWidth, (Art.Width - Progress.Padding.Left - Progress.Padding.Right) * entry.Fraction);
     }
 
     private void ShowBadges()
@@ -112,7 +107,7 @@ public sealed partial class PosterCard : UserControl
     {
         if (Media is not { } media) return;
         args.Handled = true;
-        var menu = Menu(media, Item as ProgressEntry);
+        var menu = Video is { } video ? YouTubeActions.Menu(video, () => App.Shell.PlayYouTube(video), App.Shell.Tell) : Menu(media, Item as ProgressEntry);
         if (args.TryGetPosition(Card, out var at)) menu.ShowAt(Card, new FlyoutShowOptions { Position = at });
         else menu.ShowAt(Card);
     }
@@ -188,7 +183,12 @@ public sealed partial class PosterCard : UserControl
     private void Card_Click(object sender, RoutedEventArgs e)
     {
         if (Media is not { } media) return;
-        if (Item is ProgressEntry entry && App.Services.Settings.Current.ContinuePlays) App.Shell.Resume(entry);
+        if (Video is { } video)
+        {
+            HoverPreview.Stop(Art);
+            App.Shell.PlayYouTube(video);
+        }
+        else if (Item is ProgressEntry entry && App.Services.Settings.Current.ContinuePlays) App.Shell.Resume(entry);
         else ShowDetails(media);
     }
 
@@ -198,14 +198,26 @@ public sealed partial class PosterCard : UserControl
         App.Shell.ShowDetails(media);
     }
 
-    private void Card_PointerEntered(object sender, PointerRoutedEventArgs e) => Highlight(true);
+    private void Card_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        Highlight(true);
+        if (Video is { } video) HoverPreview.Start(Art, Picture, video);
+    }
 
-    private void Card_PointerLeft(object sender, PointerRoutedEventArgs e) => Highlight(false);
+    private void Card_PointerLeft(object sender, PointerRoutedEventArgs e)
+    {
+        Highlight(false);
+        HoverPreview.Stop(Art);
+    }
+
+    private const double Growth = 4;
 
     private void Highlight(bool on)
     {
+        // The button cuts off what reaches past its 6 units of padding, so a wide picture may not grow by more than a tall one.
+        var scale = (float)(1 + 2 * Growth / Math.Max(Art.Width, Art.Height));
         Ring.Opacity = on ? 1 : 0;
         Art.CenterPoint = new Vector3((float)Art.Width / 2, (float)Art.Height / 2, 0);
-        Art.Scale = on && PosterMotion.Enabled ? new Vector3(1.04f, 1.04f, 1) : Vector3.One;
+        Art.Scale = on && PosterMotion.Enabled ? new Vector3(scale, scale, 1) : Vector3.One;
     }
 }

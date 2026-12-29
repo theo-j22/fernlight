@@ -36,6 +36,9 @@ Parts by others that this installer contains:
     Compiled into Fernlight.exe. Source: https://github.com/alanmcgovern/monotorrent, https://github.com/mono/Mono.Nat
     and https://github.com/alanmcgovern/ReusableTasks
 
+  YoutubeExplode 6.6.4, by Oleksii Holub: MIT licence (licenses\YoutubeExplode-license.txt)
+    Compiled into Fernlight.exe. Source: https://github.com/Tyrrrz/YoutubeExplode
+
   Jint 4.18.2, by Sebastien Ros and contributors: BSD 2-Clause licence (licenses\Jint-license.txt)
   Acornima 1.9.1, by Adam Simon and contributors: BSD 3-Clause licence (licenses\Acornima-license.txt)
   AngleSharp 1.11.3, by AngleSharp and contributors: MIT licence (licenses\AngleSharp-license.txt)

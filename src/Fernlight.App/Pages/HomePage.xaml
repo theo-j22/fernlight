@@ -16,6 +16,7 @@
                 <c:MediaRow x:Name="Continue" Visibility="Collapsed" />
                 <c:MediaRow x:Name="TraktStarted" Visibility="Collapsed" />
                 <c:MediaRow x:Name="Watchlist" Visibility="Collapsed" />
+                <Border x:Name="Suggested" Visibility="Collapsed" />
                 <StackPanel x:Name="CollectionRows" />
                 <StackPanel x:Name="ServerRows" />
                 <c:Skeleton x:Name="Waiting" Margin="30,0,0,0" Kind="Rows" Visibility="Collapsed" />

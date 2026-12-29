@@ -194,7 +194,7 @@ public sealed class SyncService
 
     private void OnRecorded(ProgressEntry e)
     {
-        if (e.Item.Type == "file") return;
+        if (e.Item.IsLoose) return;
         if (e.DurationMs > 0 || e.PositionMs > 0)
             Queue(new PendingChange("progress", e.Key, ProgressRow(e), ServerKey(e)), e.Completed ? Soon : DuringPlayback);
         if (e.Completed) Queue(new PendingChange("watched", e.Key, WatchedRow(e), WatchedKey(e)), Soon);
@@ -202,7 +202,7 @@ public sealed class SyncService
 
     private void OnRemoved(ProgressEntry e)
     {
-        if (e.Item.Type == "file") return;
+        if (e.Item.IsLoose) return;
         Queue(new PendingChange("progress", e.Key, null, ServerKey(e)), Soon);
         if (e.Completed) Queue(new PendingChange("watched", e.Key, null, WatchedKey(e)), Soon);
     }
@@ -336,7 +336,7 @@ public sealed class SyncService
 
         // A change made while the answers were on their way is newer than they are. Leave that area for the next sync.
         if (!IsPending("library")) _library.Replace(entries);
-        if (!IsPending("progress") && !IsPending("watched")) _progress.Replace(history);
+        if (!IsPending("progress") && !IsPending("watched")) _progress.Replace([.. history, .. _progress.YouTubeHistory()]); // The account does not have those.
         if (!IsPending("addon"))
         {
             await _addons.ReplaceAsync([.. addons

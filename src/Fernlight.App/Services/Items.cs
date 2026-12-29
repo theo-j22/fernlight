@@ -7,6 +7,7 @@ using WinRT;
 [assembly: GeneratedWinRTExposedExternalType(typeof(ObservableCollection<RowModel>))]
 [assembly: GeneratedWinRTExposedExternalType(typeof(ObservableCollection<MediaItem>))]
 [assembly: GeneratedWinRTExposedExternalType(typeof(ObservableCollection<SourceRow>))]
+[assembly: GeneratedWinRTExposedExternalType(typeof(ObservableCollection<YouTubeItem>))]
 
 namespace Fernlight.App.Services;
 

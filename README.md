@@ -8,8 +8,8 @@ its problems there. Its name, icon and look are its own. Its code is written in 
 [NuvioDesktop](https://github.com/NuvioMedia/NuvioDesktop), see [Licence](#licence).
 
 This is an early version. Not tried yet with the real thing: torrents from other people, casting to a TV or Chromecast,
-debrid services, media servers, Trakt, and HDR output on an HDR screen. What version 0.6 added has
-only been tried on one PC. The ARM64 version has never been run.
+debrid services, media servers, Trakt, and HDR output on an HDR screen. Versions 0.6 to 0.9
+have only been tried on one PC. The ARM64 version has never been run.
 
 ## Build and run
 
@@ -99,6 +99,23 @@ profile, without changing them there, and others that you add on the Add-ons pag
 The list is in `plugins.json` and the programs in the `plugins` folder of your data. They are read again after six hours.
 Most plugins need a title's number at TMDB. It comes from TMDB if that is connected, or else from an add-on that says it.
 
+## YouTube
+
+The YouTube page searches videos, channels and playlists, and plays videos in Fernlight's own player. It reads YouTube
+the way its website does, with [YoutubeExplode](https://github.com/Tyrrrz/YoutubeExplode), because YouTube's official
+access does not hand out videos. **YouTube's terms of service do not allow this**, so whether to use it is up to you. It
+also stops working whenever YouTube changes something, until YoutubeExplode and Fernlight have followed.
+
+There is no sign-in. The page suggests videos like those you watched, or what is popular in your region while there are
+none, and the player goes on with what YouTube suggests after a video (Settings, Playback turns this off). For that,
+Fernlight asks YouTube for videos like the ones in your history. Channels you follow here are kept in `youtube.json` for each profile, and what you watched is kept
+with the rest of your progress. Neither is sent to YouTube, the Nuvio account or Trakt, but YouTube sees your IP address
+and which videos you open. Casting and saving offline are not possible.
+
+While the mouse rests on a card its video plays there, small and without sound (Settings, Playback turns this off). With
+"YouTube together with everything else" (Settings, Home and posters) Home shows suggested videos, and Continue watching
+and the search at the top include YouTube, so what you search for then also goes there.
+
 ## Trakt
 
 Trakt only answers apps that are registered with it, and Fernlight has no registration of its own. Create an app in
@@ -119,7 +136,7 @@ comes back when you sign out.
 
 ## Compared with Nuvio Desktop
 
-| Feature | Fernlight 0.6 |
+| Feature | Fernlight 0.9 |
 | --- | --- |
 | Add-ons: install, turn off, remove, refresh | Yes |
 | Home rows from add-on catalogues, See all with paging | Yes. Follows an add-on that keeps a catalogue off Home, and rows that fail can be tried again |
@@ -146,13 +163,15 @@ comes back when you sign out.
 | Simkl; MDBList lists and history | No |
 | Torrent sources | Yes, after a notice. See above |
 | Debrid: TorBox, Premiumize, Real-Debrid | Yes, with a key from the Account page or the Nuvio account. Only torrents the service has ready. No browsing of the cloud storage |
-| Usenet and YouTube sources | No, listed but disabled |
+| YouTube | Yes: search, channels, playlists and new videos of channels you follow, in Fernlight's own player. See [YouTube](#youtube) |
+| Usenet sources, and YouTube sources from add-ons | No, listed but disabled |
 | Plex, Jellyfin and Emby servers | Yes, connected on the Account page or in the Nuvio account: as sources for titles with a matching IMDb or TMDB id, and as rows on Home. Plays the original file, never a conversion, and does not send progress to the server |
 | Silo servers | No |
 | TMDB cast pictures, age rating and similar titles; MDBList ratings | Yes, with a key from the Account page or the Nuvio account |
 | People pages, trailers | Yes. People need a TMDB key. Trailers open on YouTube in the browser |
 | Home rows: hide, rename, reorder. Poster size, corners and titles | Yes |
 | Next episodes in Continue watching | Yes |
+| Episodes that are still to come | Yes. Those the add-on does not list are looked up at TMDB or Trakt if connected, or else at [TVmaze](https://www.tvmaze.com) (CC BY-SA). Settings turns this off |
 | Slideshow at the top of Home | Yes, with titles from your catalogues. Can be turned off. Without trailers, and the catalogues for it cannot be chosen |
 | Collections from the Nuvio account | Yes, on Home, to look at only. Trakt lists in them need Trakt to be connected |
 | Catalogue genre filters, hero banner | No |
@@ -196,4 +215,5 @@ were written from reading Nuvio's code and may contain parts based on it, and so
 
 LibVLC and LibVLCSharp are LGPL 2.1 or later. The mpv
 builds named above are GPL version 3. Torrents use MonoTorrent, ReusableTasks and Mono.Nat (MIT licence).
+YouTube is read with YoutubeExplode (MIT licence).
 Plugins use Jint (BSD 2-clause licence), Acornima (BSD 3-clause licence) and AngleSharp (MIT licence).

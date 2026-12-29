@@ -47,6 +47,7 @@ public sealed partial class PlayerWindow : Window
         _view.DragAreaMoved += SetCaption;
         _view.ControlsShown += ShowButtons;
         HandPointer.Attach(_view);
+        MouseKeys.Attach(_view, _view.GoBack);
         WatchSizing();
 
         // On the screen the app is on, as large as last time.

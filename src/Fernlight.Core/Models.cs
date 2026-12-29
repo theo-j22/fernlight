@@ -16,6 +16,10 @@ public sealed record MediaItem
     public ArtworkShape Shape { get; init; }
 
     public string Key => $"{Type}:{Id}";
+
+    /// <summary>A single file, or a video of YouTube. Add-ons, trackers and the account know nothing about these.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsLoose => Type is "file" or YouTube.ItemType;
 }
 
 public sealed record Episode

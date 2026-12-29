@@ -83,6 +83,10 @@
                     <c:Setting Words="continue watching on home">
                         <ToggleSwitch x:Name="ShowContinue" Header="Continue watching on Home" />
                     </c:Setting>
+                    <c:Setting Words="youtube unified together one home search continue watching suggestions">
+                        <ToggleSwitch x:Name="UnifyYouTube" Header="YouTube together with everything else" />
+                        <TextBlock Style="{StaticResource Quiet}" Text="Home shows suggested videos, and Continue watching and the search at the top include YouTube. What you search for then also goes to YouTube." TextWrapping="Wrap" />
+                    </c:Setting>
                     <c:Setting Words="next episodes in continue watching">
                         <ToggleSwitch x:Name="ShowNext" Header="Next episodes in Continue watching" />
                     </c:Setting>
@@ -105,6 +109,10 @@
                     </c:Setting>
                     <c:Setting Words="blur hide pictures episodes not watched spoilers">
                         <ToggleSwitch x:Name="HideUnwatched" Header="Blur pictures of episodes you have not watched" />
+                    </c:Setting>
+                    <c:Setting Words="upcoming future episodes dates tvmaze tmdb trakt">
+                        <ToggleSwitch x:Name="ShowUpcoming" Header="Look up episodes that are still to come" />
+                        <TextBlock Style="{StaticResource Quiet}" Text="Your add-on may not list them yet. Asks TMDB or Trakt if you have connected them, or else TVmaze, which then learns which series you open." TextWrapping="Wrap" />
                     </c:Setting>
                     <c:Setting Words="ratings rating sites order imdb rotten tomatoes metacritic mdblist">
                         <Expander Width="560" HorizontalAlignment="Left" HorizontalContentAlignment="Stretch" Header="Rating sites on the details page">
@@ -162,6 +170,14 @@
                     <c:Setting Words="play next episode by itself automatic autoplay">
                         <ToggleSwitch x:Name="AutoNext" Header="Play the next episode by itself" />
                         <TextBlock Style="{StaticResource Quiet}" Text="Looks for a source like that of the episode before. After three episodes without a sign of you it asks whether you are still watching." TextWrapping="Wrap" />
+                    </c:Setting>
+                    <c:Setting Words="youtube play next video by itself automatic autoplay suggestions">
+                        <ToggleSwitch x:Name="YouTubeAutoNext" Header="Play the next YouTube video by itself" />
+                        <TextBlock Style="{StaticResource Quiet}" Text="Goes on with what YouTube suggests after a video. After 15 videos without a sign of you it asks whether you are still watching." TextWrapping="Wrap" />
+                    </c:Setting>
+                    <c:Setting Words="youtube hover mouse play preview card">
+                        <ToggleSwitch x:Name="YouTubeHoverPlay" Header="Play YouTube videos on their cards while the mouse rests there" />
+                        <TextBlock Style="{StaticResource Quiet}" Text="Small and without sound. Asks YouTube for each of these videos, so turn it off if YouTube starts to refuse videos." TextWrapping="Wrap" />
                     </c:Setting>
                     <c:Setting Words="previews pictures timeline thumbnails">
                         <ToggleSwitch x:Name="Previews" Header="Show pictures while pointing at the timeline" />

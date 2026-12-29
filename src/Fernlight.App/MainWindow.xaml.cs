@@ -52,6 +52,7 @@ public sealed partial class MainWindow : Window
         ApplyTheme();
         ColorWindowButtons();
         HandPointer.Attach(Root);
+        MouseKeys.Attach(Root, GoBack, GoForward);
         Activated += Window_Activated;
         AppWindow.Changed += (_, args) =>
         {
@@ -220,6 +221,11 @@ public sealed partial class MainWindow : Window
     /// <summary>Asks for a source of something in Continue watching.</summary>
     public async void Resume(ProgressEntry entry, bool ask = false)
     {
+        if (entry.Item.Type == YouTube.ItemType)
+        {
+            PlayYouTube(YouTubeVideo.From(entry));
+            return;
+        }
         IReadOnlyList<Episode> episodes = [];
         if (entry.Number is not null)
         {
@@ -266,6 +272,27 @@ public sealed partial class MainWindow : Window
     public void ShowCatalog(CatalogRef catalog) => Pages.Navigate(typeof(CatalogPage), catalog);
 
     public void ShowFolder(CollectionFolder folder) => Pages.Navigate(typeof(CatalogPage), folder);
+
+    /// <summary>The videos of a channel or a playlist.</summary>
+    /// <summary>Opens what an address at YouTube points to.</summary>
+    public async Task OpenYouTubeAsync(string address)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try
+        {
+            var found = await Task.Run(() => App.Services.YouTube.FindAsync(address, limit.Token));
+            if (found is YouTubeVideo video) PlayYouTube(video);
+            else if (found is not null) ShowYouTube(found);
+        }
+        catch (ServiceException error) { Tell(error.Message); }
+        catch (OperationCanceledException) { Tell("YouTube took too long to answer."); }
+    }
+
+    public void ShowYouTube(YouTubeItem list) => Pages.Navigate(typeof(YouTubeListPage), list);
+
+    /// <param name="stay">Takes the place of the video that is playing.</param>
+    public void PlayYouTube(YouTubeVideo video, bool stay = false, int unattended = 0) =>
+        Play(new PlayerRequest(video.Target, "") { Video = video, Unattended = unattended }, stay);
 
     /// <summary>Asks which source to use, then plays it.</summary>
     public async void ShowSources(SourcesRequest request)
@@ -383,7 +410,7 @@ public sealed partial class MainWindow : Window
     /// <param name="stay">Takes over the place of the present window, for an episode that follows by itself.</param>
     public void Play(PlayerRequest request, bool stay = false)
     {
-        if (request.Source is { } source && !request.IsLocal && request.Target.Item.Type != "file" && App.Services.Settings.Current.ReuseHours > 0)
+        if (request.Source is { } source && !request.IsLocal && !request.Target.Item.IsLoose && App.Services.Settings.Current.ReuseHours > 0)
             App.Services.Sources.Remember(request.Target, source, DateTimeOffset.Now);
         var before = _player;
         if (!stay) before?.Close();
@@ -466,7 +493,7 @@ public sealed partial class MainWindow : Window
     {
         if (!_started) _request = request; // After the question about the profile.
         else if (request.File is { } file) OpenFile(file);
-        else if (App.Services.Progress.ContinueWatching().FirstOrDefault(p => p.Key == request.ResumeKey) is { } entry) Resume(entry);
+        else if (App.Services.ContinueWatching().FirstOrDefault(p => p.Key == request.ResumeKey) is { } entry) Resume(entry);
         else Tell("That title is no longer in Continue watching.");
     }
 
@@ -616,13 +643,18 @@ public sealed partial class MainWindow : Window
 
     private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e) => e.Handled = GameController.IsPadKey(e.Key);
 
-    public void ShowDownloadsPage() => Nav.SelectedItem = Nav.MenuItems[3];
+    public void ShowDownloadsPage() => Nav.SelectedItem = Nav.MenuItems[4];
 
-    public void ShowAddons() => Nav.SelectedItem = Nav.MenuItems[4];
+    public void ShowAddons() => Nav.SelectedItem = Nav.MenuItems[5];
 
     public void GoBack()
     {
-        if (Pages.CanGoBack) Pages.GoBack();
+        if (_started && Pages.CanGoBack) Pages.GoBack();
+    }
+
+    private void GoForward()
+    {
+        if (_started && Pages.CanGoForward) Pages.GoForward();
     }
 
     /// <summary>Catches up with other devices at startup and when the user comes back to the app.</summary>
@@ -642,6 +674,7 @@ public sealed partial class MainWindow : Window
             "home" => typeof(HomePage),
             "library" => typeof(LibraryPage),
             "calendar" => typeof(CalendarPage),
+            "youtube" => typeof(YouTubePage),
             "downloads" => typeof(DownloadsPage),
             "addons" => typeof(AddonsPage),
             "account" => typeof(AccountPage),
@@ -653,11 +686,14 @@ public sealed partial class MainWindow : Window
     private void Pages_Navigated(object sender, NavigationEventArgs e)
     {
         Bar.IsBackButtonEnabled = Pages.CanGoBack;
+        // The setting can only change on a page.
+        SearchBox.PlaceholderText = App.Services.Settings.Current.UnifyYouTube ? "Search your add-ons and YouTube" : "Search your add-ons";
         var index = e.SourcePageType == typeof(HomePage) ? 0
             : e.SourcePageType == typeof(LibraryPage) ? 1
             : e.SourcePageType == typeof(CalendarPage) ? 2
-            : e.SourcePageType == typeof(DownloadsPage) ? 3
-            : e.SourcePageType == typeof(AddonsPage) ? 4 : -1;
+            : e.SourcePageType == typeof(YouTubePage) || e.SourcePageType == typeof(YouTubeListPage) ? 3
+            : e.SourcePageType == typeof(DownloadsPage) ? 4
+            : e.SourcePageType == typeof(AddonsPage) ? 5 : -1;
 
         _syncingSelection = true;
         Nav.SelectedItem = index >= 0 ? Nav.MenuItems[index]
@@ -678,6 +714,12 @@ public sealed partial class MainWindow : Window
         args.Handled = true;
     }
 
+    private void ForwardKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        GoForward();
+        args.Handled = true;
+    }
+
     private void FindKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         SearchBox.Focus(FocusState.Keyboard);
@@ -688,6 +730,11 @@ public sealed partial class MainWindow : Window
     {
         var query = args.QueryText.Trim();
         if (query.Length == 0) return;
+        if (App.Services.Settings.Current.UnifyYouTube && YouTube.IsAddress(query))
+        {
+            _ = OpenYouTubeAsync(query);
+            return;
+        }
         App.Services.Settings.AddSearch(query);
         sender.IsSuggestionListOpen = false;
         Pages.Navigate(typeof(SearchPage), query);

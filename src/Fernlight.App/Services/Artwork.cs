@@ -76,7 +76,8 @@ public static class Artwork
             var picture = new WriteableBitmap(across, down);
             using (var target = picture.PixelBuffer.AsStream()) target.Write(pixels);
             picture.Invalidate();
-            if (!fade && width <= LandscapeWidth) Keep((url, width), picture);
+            // Cards can be set half as large again.
+            if (!fade && width <= LandscapeWidth * 3 / 2) Keep((url, width), picture);
             if (!loading.IsCancellationRequested) image.Source = picture;
         }
         catch (OperationCanceledException) { }

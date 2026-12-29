@@ -29,6 +29,7 @@ public sealed class AppServices
         Ratings = new Ratings(ServiceHttp, () => Connected.Current, () => Settings.Current.RatingSites);
         Tmdb = new Tmdb(ServiceHttp, () => Connected.Current);
         Trakt = new TraktClient(ServiceHttp, new Vault<Dictionary<string, TraktLink>>(Path.Combine(DataFolder, "trakt.bin"), StoredJson.Default.DictionaryStringTraktLink), () => Owner);
+        Upcoming = new UpcomingEpisodes(ServiceHttp, Tmdb, Trakt);
         Calendar = new EpisodeCalendar((item, ct) => Addons.GetDetailsAsync(item, ct));
         Addons.OwnSources = target => [.. Servers.Where(s => s.CanHave(target.Item.Type)).Select(s => new SourceProvider(s.Server.Name, ct => s.FindAsync(target, ct)))];
         PluginHttp = new PluginWeb(() => Connected.Current.Key("tmdb"));
@@ -41,6 +42,10 @@ public sealed class AppServices
             if (added && entry.Status is null) _ = PlaceInListAsync(entry.Item);
         };
         Progress.Recorded += entry => _ = PlaceInListAsync(entry.Item);
+        var youTube = YouTube.CreateHttpClient();
+        YouTube = new YouTube(youTube);
+        YouTubeSuggestions = new YouTubeSuggestions(youTube);
+        YouTubeFollows = new YouTubeFollows(DataFolder, () => Owner);
         Downloads = new DownloadManager(DataFolder, StreamHttp, new DownloadHelp
         {
             Folder = () => DownloadFolder,
@@ -58,12 +63,18 @@ public sealed class AppServices
     /// <summary>Holds a torrent's video while it plays.</summary>
     public static string TorrentFolder { get; } = Path.Combine(DataFolder, "torrents");
 
+    /// <summary>Holds the captions of a YouTube video while it plays.</summary>
+    public static string CaptionFolder { get; } = Path.Combine(DataFolder, "captions");
+
     public AddonClient Client { get; }
     public AddonStore Addons { get; }
     public LibraryStore Library { get; }
     public ProgressStore Progress { get; }
     public SettingsStore Settings { get; }
     public SourceMemory Sources { get; }
+
+    /// <summary>What was begun and not finished, with YouTube if the user wants it together.</summary>
+    public IReadOnlyList<ProgressEntry> ContinueWatching() => Progress.ContinueWatching(Settings.Current.UnifyYouTube);
 
     /// <summary>Raised when the user has removed a next episode from Continue watching.</summary>
     public event Action? NextHidden;
@@ -151,13 +162,17 @@ public sealed class AppServices
     public Ratings Ratings { get; }
     public Tmdb Tmdb { get; }
     public TraktClient Trakt { get; }
+    public UpcomingEpisodes Upcoming { get; }
     public EpisodeCalendar Calendar { get; }
+    public YouTube YouTube { get; }
+    public YouTubeSuggestions YouTubeSuggestions { get; }
+    public YouTubeFollows YouTubeFollows { get; }
     public IEnumerable<ServerClient> Servers => Connected.Current.Servers.Select(s => ServerClient.For(s, ServiceHttp)).OfType<ServerClient>();
 
     private static HttpClient CreateServiceHttp()
     {
         var client = new HttpClient();
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Fernlight/0.6");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"Fernlight/{Version}");
         return client;
     }
 }

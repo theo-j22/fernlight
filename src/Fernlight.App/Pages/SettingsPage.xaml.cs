@@ -50,6 +50,10 @@ public sealed partial class SettingsPage : Page
         ShowSourceWords();
         Reuse.SelectedIndex = Math.Max(0, Array.IndexOf(ReuseHours, settings.Current.ReuseHours));
         AutoNext.IsOn = settings.Current.AutoNext;
+        YouTubeAutoNext.IsOn = settings.Current.YouTubeAutoNext;
+        ShowUpcoming.IsOn = settings.Current.ShowUpcoming;
+        UnifyYouTube.IsOn = settings.Current.UnifyYouTube;
+        YouTubeHoverPlay.IsOn = settings.Current.YouTubeHoverPlay;
         Hdr.IsOn = settings.Current.Hdr;
         using (var hdr = new HdrWatch(App.Shell.AppWindow.Id))
             HdrText.Text = "Used from the next video on, while HDR is turned on in Windows. " + (hdr.Screen is not null
@@ -106,6 +110,10 @@ public sealed partial class SettingsPage : Page
         };
         Reuse.SelectionChanged += (_, _) => settings.Update(s => s with { ReuseHours = ReuseHours[Math.Max(0, Reuse.SelectedIndex)] });
         AutoNext.Toggled += (_, _) => settings.Update(s => s with { AutoNext = AutoNext.IsOn });
+        YouTubeAutoNext.Toggled += (_, _) => settings.Update(s => s with { YouTubeAutoNext = YouTubeAutoNext.IsOn });
+        ShowUpcoming.Toggled += (_, _) => settings.Update(s => s with { ShowUpcoming = ShowUpcoming.IsOn });
+        UnifyYouTube.Toggled += (_, _) => settings.Update(s => s with { UnifyYouTube = UnifyYouTube.IsOn });
+        YouTubeHoverPlay.Toggled += (_, _) => settings.Update(s => s with { YouTubeHoverPlay = YouTubeHoverPlay.IsOn });
         Hdr.Toggled += (_, _) => settings.Update(s => s with { Hdr = Hdr.IsOn });
         Stereo.Toggled += (_, _) => settings.Update(s => s with { Stereo = Stereo.IsOn });
         PauseInfo.Toggled += (_, _) => settings.Update(s => s with { PauseInfo = PauseInfo.IsOn });

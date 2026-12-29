@@ -7,16 +7,17 @@
     xmlns:p="using:Fernlight.App.Pages"
     xmlns:s="using:Fernlight.App.Services"
     NavigationCacheMode="Enabled">
-    <ScrollViewer>
+    <ScrollViewer x:Name="Scroller">
         <StackPanel Padding="0,24,0,36" Spacing="16">
             <TextBlock x:Name="Heading" Margin="36,0" Style="{StaticResource PageTitle}" />
             <SelectorBar x:Name="Kinds" Margin="24,0" SelectionChanged="Kinds_SelectionChanged">
                 <SelectorBarItem x:Name="All" IsSelected="True" Text="All" />
                 <SelectorBarItem x:Name="Films" Text="Films" />
                 <SelectorBarItem x:Name="Series" Text="Series" />
+                <SelectorBarItem x:Name="YouTubeTab" Text="YouTube" />
             </SelectorBar>
             <TextBlock x:Name="Status" Margin="36,0" TextWrapping="Wrap" />
-            <ItemsControl ItemsSource="{x:Bind Rows}">
+            <ItemsControl x:Name="Titles" ItemsSource="{x:Bind Rows}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="c:RowModel">
                         <c:MediaRow Row="{x:Bind}" />
@@ -24,6 +25,15 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
             <c:Skeleton x:Name="Waiting" Margin="30,0,0,0" Kind="Rows" />
+            <Border x:Name="Videos" Visibility="Collapsed" />
+            <StackPanel x:Name="YouTubeArea" Spacing="16" Visibility="Collapsed">
+                <SelectorBar x:Name="YouTubeKinds" Margin="24,0" SelectionChanged="YouTubeKinds_SelectionChanged">
+                    <SelectorBarItem x:Name="VideosTab" IsSelected="True" Text="Videos" />
+                    <SelectorBarItem x:Name="ChannelsTab" Text="Channels" />
+                    <SelectorBarItem x:Name="PlaylistsTab" Text="Playlists" />
+                </SelectorBar>
+                <c:YouTubeGrid x:Name="Found" Margin="36,0" />
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </Page>

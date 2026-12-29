@@ -172,6 +172,8 @@ internal sealed unsafe class MpvEngine : VideoEngine
         Set("sid", Track(request.SubtitleTrack));
         Command("change-list", "sub-files", "clr", "");
         if (request.AddonSubtitle is { } file) Command("change-list", "sub-files", "append", file.Url);
+        Command("change-list", "audio-files", "clr", "");
+        if (request.SoundUrl is { } sound) Command("change-list", "audio-files", "append", sound);
         Command("change-list", "http-header-fields", "clr", "");
         foreach (var (name, value) in request.Headers)
         {

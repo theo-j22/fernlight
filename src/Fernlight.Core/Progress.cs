@@ -169,9 +169,16 @@ public sealed class ProgressStore
         lock (_gate) return [.. _entries.Values.Where(e => e.Item.Id == item.Id)];
     }
 
-    public IReadOnlyList<ProgressEntry> ContinueWatching()
+    /// <param name="youTube">Together with the videos of YouTube.</param>
+    public IReadOnlyList<ProgressEntry> ContinueWatching(bool youTube = false)
     {
-        lock (_gate) return ProgressRules.ContinueWatching(_entries.Values);
+        lock (_gate) return ProgressRules.ContinueWatching(_entries.Values.Where(e => !e.Item.IsLoose || (youTube && e.Item.Type == YouTube.ItemType)));
+    }
+
+    /// <summary>Videos of YouTube that were begun or watched, newest first.</summary>
+    public IReadOnlyList<ProgressEntry> YouTubeHistory()
+    {
+        lock (_gate) return [.. _entries.Values.Where(e => e.Item.Type == YouTube.ItemType).OrderByDescending(e => e.UpdatedAt)];
     }
 
     /// <summary>Where to resume, or zero to start from the beginning.</summary>

@@ -14,6 +14,9 @@
         </Grid.RowDefinitions>
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="BackKey" />
+            <KeyboardAccelerator Key="Right" Modifiers="Menu" Invoked="ForwardKey" />
+            <KeyboardAccelerator Key="GoBack" Invoked="BackKey" />
+            <KeyboardAccelerator Key="GoForward" Invoked="ForwardKey" />
             <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="FindKey" />
         </Grid.KeyboardAccelerators>
 
@@ -53,6 +56,11 @@
                 <NavigationViewItem Content="Home" Icon="Home" Tag="home" />
                 <NavigationViewItem Content="Library" Icon="Library" Tag="library" />
                 <NavigationViewItem Content="Calendar" Icon="Calendar" Tag="calendar" />
+                <NavigationViewItem Content="YouTube" Tag="youtube">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE714;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem Content="Downloads" Icon="Download" Tag="downloads">
                     <NavigationViewItem.InfoBadge>
                         <InfoBadge x:Name="DownloadBadge" Visibility="Collapsed" />

@@ -267,6 +267,16 @@ public sealed class TraktClient(HttpClient http, IVault<Dictionary<string, Trakt
         return [.. lists.SelectMany(Rows).OrderByDescending(r => r.Text("paused_at"), StringComparer.Ordinal).Select(Item).OfType<MediaItem>().DistinctBy(i => i.Key)];
     }
 
+    /// <summary>All episodes of a series that have a date.</summary>
+    /// <exception cref="ServiceException"/>
+    public async Task<IReadOnlyList<Episode>> GetEpisodesAsync(MediaItem item, CancellationToken ct)
+    {
+        var id = item.Id.Split(':')[0];
+        if (!IsConnected || !id.StartsWith("tt", StringComparison.Ordinal)) return [];
+        var body = await ReadAsync($"/shows/{Uri.EscapeDataString(id)}/seasons?extended=full,episodes", ct).ConfigureAwait(false);
+        return [.. Rows(body).SelectMany(s => s.List("episodes")).Select(e => UpcomingEpisodes.Read(e, "season", "number", "title", "first_aired", "overview", null)).OfType<Episode>()];
+    }
+
     /// <summary>One page of a public list that a collection names. The first page is 0.</summary>
     /// <exception cref="ServiceException"/>
     public async Task<CatalogResult> GetListAsync(FolderSource source, int page, CancellationToken ct)

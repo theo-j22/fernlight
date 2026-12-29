@@ -215,6 +215,18 @@ public sealed class Tmdb(HttpClient http, Func<Connections> connections)
             .Take(6).Select(v => new Trailer(v.Text("name") ?? "Trailer", v.Text("key")!)),
     ];
 
+    /// <summary>The episodes of a season and the one after it, as far as they have a date.</summary>
+    /// <exception cref="ServiceException"/>
+    public async Task<IReadOnlyList<Episode>> GetEpisodesAsync(MediaItem item, int season, CancellationToken ct)
+    {
+        if (connections().Key("tmdb") is null || await IdAsync(item.Id, "tv", ct).ConfigureAwait(false) is not { } id) return [];
+        var show = await ReadAsync($"/tv/{id}", ct).ConfigureAwait(false);
+        var seasons = show.List("seasons").Select(s => (int?)s.Number("season_number")).Where(n => n > 0 && (n == season || n == season + 1));
+        var answers = await Task.WhenAll(seasons.Select(n => ReadAsync($"/tv/{id}/season/{n}", ct))).ConfigureAwait(false);
+        return [.. answers.SelectMany(a => a.List("episodes")).Select(e => UpcomingEpisodes.Read(e, "season_number", "episode_number", "name", "air_date", "overview",
+            e.Text("still_path") is { } still ? $"{Pictures}/w300{still}" : null)).OfType<Episode>()];
+    }
+
     /// <summary>Who someone in the cast is.</summary>
     /// <exception cref="ServiceException"/>
     public async Task<Biography> GetPersonAsync(string id, CancellationToken ct)

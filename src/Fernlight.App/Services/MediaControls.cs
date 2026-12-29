@@ -38,7 +38,7 @@ internal sealed class MediaControls
             display.Type = MediaPlaybackType.Video;
             display.VideoProperties.Title = target.Title;
             display.VideoProperties.Subtitle = target.Subtitle;
-            if (Uri.TryCreate(target.Item.Poster ?? target.Item.Background, UriKind.Absolute, out var picture) && picture.Scheme is "https" or "http")
+            if (Uri.TryCreate(target.Item.Type == YouTube.ItemType ? YouTube.Certain(target.VideoId) : target.Item.Poster ?? target.Item.Background, UriKind.Absolute, out var picture) && picture.Scheme is "https" or "http")
                 display.Thumbnail = RandomAccessStreamReference.CreateFromUri(picture);
             display.Update();
         }

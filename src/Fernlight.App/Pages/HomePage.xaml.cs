@@ -40,14 +40,14 @@ public sealed partial class HomePage : Page
         ShowCollections();
         _ = ShowTraktAsync();
         _ = ShowServersAsync();
+        _ = ShowSuggestionsAsync();
         await LoadAsync();
     }
 
     private void ShowContinueWatching()
     {
         var settings = App.Services.Settings.Current;
-        // Loose files have no details page to return to.
-        var entries = App.Services.Progress.ContinueWatching().Where(p => p.Item.Type != "file")
+        var entries = App.Services.ContinueWatching()
             .Concat(settings.ShowNext ? NextEpisodes(settings.HiddenNext) : [])
             .OrderByDescending(p => p.UpdatedAt).ToList();
         Continue.Visibility = Ui.When(entries.Count > 0 && settings.ShowContinue);
@@ -121,6 +121,34 @@ public sealed partial class HomePage : Page
             var row = new RowModel(title, "Trakt");
             row.Fill([.. items.Take(ItemsPerRow * 2)]);
             view.Row = row;
+        }
+    }
+
+    private static readonly TimeSpan SuggestionsAge = TimeSpan.FromMinutes(15);
+    private (string Owner, DateTimeOffset At) _suggested;
+
+    /// <summary>What YouTube suggests, if the user wants it together with everything else.</summary>
+    private async Task ShowSuggestionsAsync()
+    {
+        if (!App.Services.Settings.Current.UnifyYouTube)
+        {
+            _suggested = default;
+            Suggested.Visibility = Visibility.Collapsed;
+            return;
+        }
+        if (_suggested.Owner == App.Services.Owner && DateTimeOffset.Now - _suggested.At < SuggestionsAge) return;
+        var asked = _suggested = (App.Services.Owner, DateTimeOffset.Now);
+        var history = App.Services.Progress.YouTubeHistory().Select(YouTubeVideo.From).ToList();
+        try
+        {
+            await using var pages = App.Services.YouTubeSuggestions.For(history);
+            var found = await Task.Run(() => pages.NextAsync(CancellationToken.None));
+            if (_suggested == asked) Strip.Fill(Suggested, history.Count == 0 ? "Popular on YouTube" : "Suggested on YouTube", [.. (found ?? []).Take(ItemsPerRow)]);
+        }
+        catch (ServiceException error)
+        {
+            Log.Write(error);
+            if (_suggested == asked) _suggested = default; // Tries again the next time Home opens.
         }
     }
 

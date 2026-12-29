@@ -7,6 +7,8 @@ namespace Fernlight.App.Playback;
 /// <summary>What to open and where to start. Tracks are named by the engine's own ids.</summary>
 public sealed record VideoRequest(string Url, long StartMs)
 {
+    /// <summary>The sound, if it is not in the same file.</summary>
+    public string? SoundUrl { get; init; }
     public IReadOnlyDictionary<string, string> Headers { get; init; } = new Dictionary<string, string>();
     public string AudioLanguages { get; init; } = "";
     public string SubtitleLanguages { get; init; } = "";

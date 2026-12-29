@@ -80,7 +80,8 @@ public sealed partial class DetailsPage : Page
         _ = ShowRelatedAsync();
         _ = ShowMoreAsync();
         AskButton.Visibility = Ui.When(App.Services.Settings.Current is { SourceMode: not SourceMode.Ask } or { ReuseHours: > 0 });
-        SaveButton.IsEnabled = AskButton.IsEnabled = PlayButton.IsEnabled = PinnedPlay.IsEnabled = _details!.Episodes.Count == 0 || NextEpisode() is not null;
+        EnablePlaying();
+        _ = ShowUpcomingAsync();
     }
 
     protected override void OnNavigatingFrom(NavigatingCancelEventArgs e)
@@ -167,8 +168,14 @@ public sealed partial class DetailsPage : Page
         EpisodeArea.Visibility = Visibility.Visible;
         Shuffle.Visibility = Ui.When(Shuffled().Count > 1);
         _season = NextEpisode()?.Season is { } next && details.Seasons.Contains(next) ? next : details.Seasons[0];
+        ShowSeasons();
+        ShowEpisodes();
+    }
+
+    private void ShowSeasons()
+    {
         SeasonList.Children.Clear();
-        foreach (var season in details.Seasons)
+        foreach (var season in _details!.Seasons)
         {
             var choice = new RadioButton
             {
@@ -189,8 +196,34 @@ public sealed partial class DetailsPage : Page
             if (season == _season) choice.Loaded += (_, _) => Reveal(choice, false);
             SeasonList.Children.Add(choice);
         }
-        ShowEpisodes();
     }
+
+    /// <summary>Adds the episodes that the add-on does not list yet, if somebody knows when they come out.</summary>
+    private async Task ShowUpcomingAsync()
+    {
+        if (_item.Type != "series" || !App.Services.Settings.Current.ShowUpcoming) return;
+        try
+        {
+            var found = await Task.Run(() => App.Services.Upcoming.GetAsync(_item, _details!.Episodes, _leaving.Token));
+            if (found is null || _leaving.IsCancellationRequested) return;
+            var before = _details!;
+            _details = before with { Episodes = UpcomingEpisodes.Merge(before.Episodes, found.Episodes) };
+            EpisodeArea.Visibility = Visibility.Visible;
+            if (before.Episodes.Count == 0) _season = _details.Seasons[0];
+            if (!_details.Seasons.SequenceEqual(before.Seasons)) ShowSeasons();
+            ShowEpisodes();
+            ShowPlayLabel();
+            var text = $"Coming episodes from {found.Source}";
+            (UpcomingSource.Text, UpcomingLink.Content, UpcomingLink.NavigateUri) = (text, text, found.Page);
+            UpcomingSource.Visibility = Ui.When(found.Page is null);
+            UpcomingLink.Visibility = Ui.When(found.Page is not null);
+            EnablePlaying();
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private void EnablePlaying() =>
+        SaveButton.IsEnabled = AskButton.IsEnabled = PlayButton.IsEnabled = PinnedPlay.IsEnabled = _details!.Episodes.Count == 0 || NextEpisode() is not null;
 
     private void ShowAbout(params (string Name, string? Value)[] facts)
     {

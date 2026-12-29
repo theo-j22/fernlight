@@ -40,6 +40,13 @@ public sealed class ImageCache(string folder, HttpClient http, long maxBytes = 5
     /// <summary>The file's bytes, or null if it cannot be had.</summary>
     public async Task<byte[]?> GetAsync(string? url, CancellationToken ct = default)
     {
+        for (; url is not null; url = YouTube.SmallerPicture(url))
+            if (await FindAsync(url, ct).ConfigureAwait(false) is { } bytes) return bytes;
+        return null;
+    }
+
+    private async Task<byte[]?> FindAsync(string url, CancellationToken ct)
+    {
         // Add-ons choose these addresses, so only the web is allowed: a file path here could reach a network share.
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != "http" && uri.Scheme != "https")) return null;
 

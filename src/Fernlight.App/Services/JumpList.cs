@@ -22,7 +22,7 @@ internal static unsafe class JumpList
         // Nothing from a test may end up in the user's taskbar.
         if (Environment.GetEnvironmentVariable("FERNLIGHT_DATA") is { Length: > 0 }) return;
         IReadOnlyList<ProgressEntry> entries = App.Services.Settings.Current.JumpList
-            ? [.. App.Services.Progress.ContinueWatching().Where(p => p.Item.Type != "file").Take(MaxTitles)] : [];
+            ? [.. App.Services.ContinueWatching().Take(MaxTitles)] : [];
         var signature = string.Join('\n', entries.Select(e => $"{e.Key} {Name(e)}"));
         if (signature == _shown) return;
         try
