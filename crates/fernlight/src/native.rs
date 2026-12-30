@@ -104,8 +104,6 @@ pub enum Pick<'a> {
     Folder,
     /// Files with one of these endings, and what they are called together.
     File(&'a str, &'a [&'a str]),
-    /// Where to save, with the suggested name.
-    Save(&'a str),
 }
 
 /// Asks for a file or a folder. The dialog keeps the windows of the app going while it is open.
@@ -113,11 +111,7 @@ pub fn pick(owner: HWND, what: &Pick) -> Option<PathBuf> {
     // SAFETY: every text outlives the dialog.
     let chosen = unsafe {
         (|| -> Result<PathBuf> {
-            let dialog: IFileDialog = if matches!(what, Pick::Save(_)) {
-                CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?
-            } else {
-                CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?
-            };
+            let dialog: IFileDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
             let (mut names, mut endings) = (HSTRING::new(), HSTRING::new());
             match what {
                 Pick::Folder => dialog.SetOptions(dialog.GetOptions()? | FOS_PICKFOLDERS)?,
@@ -126,7 +120,6 @@ pub fn pick(owner: HWND, what: &Pick) -> Option<PathBuf> {
                     endings = HSTRING::from(types.iter().map(|t| format!("*{t}")).collect::<Vec<_>>().join(";"));
                     dialog.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: PCWSTR(names.as_ptr()), pszSpec: PCWSTR(endings.as_ptr()) }])?;
                 }
-                Pick::Save(name) => dialog.SetFileName(&HSTRING::from(*name))?,
             }
             dialog.Show(Some(owner))?;
             drop((names, endings));

@@ -18,7 +18,7 @@ use crate::actions;
 use crate::picture::{Picture, PictureInput, picture, shade, width_for};
 use crate::preview;
 use crate::services::{now, services, settings};
-use crate::shell::{Listing, Msg, Route, go, play_youtube, show_details, tell};
+use crate::shell::{Listing, Route, go, play_youtube, show_details};
 use crate::ui::*;
 
 /// Something that a row can hold.
@@ -74,11 +74,6 @@ pub fn poster(item: MediaItem, hides_saved: bool) -> View {
 /// `in_player`: it is a suggestion in the player, whose place the video then takes.
 pub fn youtube(item: YouTubeItem, in_player: bool) -> View {
     View::component::<YouTubeCard>((item, in_player))
-}
-
-/// How high a card with a poster is with its text.
-pub fn poster_height(look: &Look, shape: ArtworkShape) -> f64 {
-    look.art(shape).1 + 12.0 + if look.hide_text { 0.0 } else { 46.0 }
 }
 
 /// How far the picture of a card grows under the mouse.
@@ -791,12 +786,6 @@ pub fn title_grid(items: &[MediaItem], hides_saved: bool, look: &Look) -> View {
     let width = items.iter().map(|i| look.art(i.shape).0).fold(0.0, f64::max) + 12.0;
     let cards = items.iter().map(|i| poster(i.clone(), hides_saved)).collect();
     card_grid(cards, items.iter().map(MediaItem::key).collect(), width, look.inner())
-}
-
-/// Shows the details of a title in the main window, from another one.
-pub fn bring_details(item: &MediaItem) {
-    show_details(item);
-    tell(Msg::ComeForward);
 }
 
 /// Cards that grow together until they fill the row. Each is told how wide it is.

@@ -31,8 +31,6 @@ pub const fn width_for(shape: ArtworkShape) -> u32 {
 pub enum Fade {
     #[default]
     None,
-    /// Towards the left and the bottom.
-    Soft,
     /// Keeps as much of the picture as the text allows.
     Clear,
 }
@@ -182,7 +180,6 @@ pub fn prepare(bytes: &[u8], width: u32, fade: Fade) -> windows_core::Result<Arc
         scaler.CopyPixels(std::ptr::null(), w * 4, &mut pixels)?;
         match fade {
             Fade::None => {}
-            Fade::Soft => fade_softly(&mut pixels, w as usize, h as usize),
             Fade::Clear => fade_edges(&mut pixels, w as usize, h as usize),
         }
         if fade == Fade::None && pixels.chunks_exact(4).all(|p| p[3] == 255) {
@@ -241,16 +238,6 @@ fn dim(pixel: &mut [u8], strength: f64) {
     }
 }
 
-fn fade_softly(pixels: &mut [u8], across: usize, down: usize) {
-    let columns: Vec<f64> = (0..across).map(|x| smooth((x as f64 / across as f64 - 0.4) / 0.6)).collect();
-    for (y, line) in pixels.chunks_exact_mut(across * 4).enumerate() {
-        let row = 1.0 - smooth((y as f64 / down as f64 - 0.45) / 0.53);
-        for (pixel, column) in line.chunks_exact_mut(4).zip(&columns) {
-            dim(pixel, row * column);
-        }
-    }
-}
-
 /// Only the left and bottom edges run out. The lower left, where the text is, is dimmed.
 fn fade_edges(pixels: &mut [u8], across: usize, down: usize) {
     let wide = across as f64;
@@ -302,11 +289,4 @@ mod tests {
         assert!(prepare(&large, 4000, Fade::Clear).unwrap().starts_with(b"\x89PNG"));
     }
 
-    #[test]
-    fn a_soft_picture_ends_at_the_left_and_at_the_bottom() {
-        let mut pixels = vec![255; 20 * 20 * 4];
-        fade_softly(&mut pixels, 20, 20);
-        assert_eq!((pixels[0], pixels[(19 * 20 + 19) * 4]), (0, 0));
-        assert!(pixels[19 * 4] > 240);
-    }
 }

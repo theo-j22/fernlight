@@ -11,7 +11,6 @@ mod rate;
 mod view;
 pub mod vlc;
 
-use std::collections::BTreeMap;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -64,9 +63,6 @@ impl PlayerRequest {
         self.url.get(..5).is_some_and(|s| s.eq_ignore_ascii_case("file:"))
     }
 
-    pub fn headers(&self) -> BTreeMap<String, String> {
-        self.source.as_ref().map(|s| s.request_headers.clone()).unwrap_or_default()
-    }
 }
 
 /// Notes which source was used, so that it can be used again.

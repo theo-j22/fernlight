@@ -1,38 +1,32 @@
 # Fernlight
 
-A native Windows media app built with WinUI 3. It works with the same add-ons as
+A native Windows media app built with WinUI 3 and Rust. It works with the same add-ons as
 [Nuvio](https://github.com/NuvioMedia/NuvioDesktop), and has no content of its own.
 
 **Fernlight is an independent app. It is not made, supported or endorsed by the Nuvio project**, so please do not report
-its problems there. Its name, icon and look are its own. Its code is written in C#, with parts based on
+its problems there. Its name, icon and look are its own. Its code is written in Rust, with parts based on
 [NuvioDesktop](https://github.com/NuvioMedia/NuvioDesktop), see [Licence](#licence).
 
+This branch is the move from C# to Rust with Microsoft's [windows-reactor](https://github.com/microsoft/windows-rs/tree/master/crates/libs/reactor).
+The version in C# is on the `main` branch. Both can be installed side by side, and each keeps its own data.
+
 This is an early version. Not tried yet with the real thing: torrents from other people, casting to a TV or Chromecast,
-debrid services, media servers, Trakt, and HDR output on an HDR screen. Versions 0.6 to 0.9
-have only been tried on one PC. The ARM64 version has never been run.
+debrid services, media servers, Trakt, and HDR output on an HDR screen. It has
+only been tried on one PC, and never on ARM64. See also [What the move to Rust changed](#what-the-move-to-rust-changed).
 
 ## Build and run
 
-You need Windows 10 version 1809 or later and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
-The first build downloads several hundred megabytes of packages, mostly the video player.
+You need Windows 10 version 1809 or later, [Rust](https://rustup.rs) 1.95 or later, and the "Desktop development with C++"
+workload of Visual Studio. The first build downloads WinUI (about 200 MB).
 
 ```powershell
-dotnet test tests/Fernlight.Core.Tests
-dotnet build src/Fernlight.App -p:Platform=x64
-.\src\Fernlight.App\bin\x64\Debug\net10.0-windows10.0.19041.0\win-x64\Fernlight.exe
+cargo test --workspace
+cargo build
+.\installer\get-libvlc.ps1 target\debug
+.\target\debug\fernlight.exe
 ```
 
-To compile straight to native code, which starts without the .NET compiler, install the "Desktop development with C++"
-workload of Visual Studio and publish. The result is in the `publish` folder next to the ordinary build:
-
-```powershell
-dotnet publish src/Fernlight.App -c Release -p:Platform=x64
-```
-
-If that stops with "'vswhere.exe' is not recognized", add `C:\Program Files (x86)\Microsoft Visual Studio\Installer` to
-the PATH of that terminal, or use Visual Studio's own developer terminal.
-
-Use `-p:Platform=ARM64` on an ARM PC. Visual Studio 2026 can also open the project file directly.
+The third line puts the video player next to the program and is only needed once.
 
 To try playback without an add-on, choose **Open media** in the navigation pane.
 
@@ -49,16 +43,17 @@ git archive --format=zip --prefix=fernlight/ -o installer/fernlight-source.zip H
 
 | Part | What it holds |
 | --- | --- |
-| `src/Fernlight.Core` | Add-on client, library, watch progress and settings. No Windows code, so it is tested on any system. |
-| `src/Fernlight.App` | WinUI 3 pages and the player. |
-| `tests/Fernlight.Core.Tests` | Tests for the core. |
+| `crates/fernlight-core` | Add-on client, library, watch progress, torrents, plugins, YouTube and settings, with their tests. No windows. |
+| `crates/fernlight` | The pages and the player. |
 | `installer` | Script for a Windows installer, with the notices and licences of the parts it contains. |
 
-- **C# and .NET 10** are the best supported way to write WinUI 3, and .NET 10 is the long-term support release.
+- **windows-reactor** describes the windows as a function of their state and lets WinUI draw them, without XAML files. It
+  is young, so all of `windows-rs` comes from one fixed commit. What it lacks is called directly, see `winui.rs`, which
+  `windows-bindgen` made from the list in `winui.txt`.
 - **LibVLC** plays MKV, HEVC and styled subtitles without codecs from the Store. It draws on a
-  WinUI panel, so the controls are ordinary XAML over the video.
+  WinUI panel, so the controls are ordinary WinUI over the video.
 - **mpv** can be chosen in Settings instead. It needs `libmpv-2.dll`, which is not part of the source. Put it in
-  `native/mpv/x64` before building, or choose the file in Settings. The
+  an `mpv` folder next to the program, or choose the file in Settings. The
   [builds by shinchiro](https://github.com/shinchiro/mpv-winbuild-cmake/releases) (`mpv-dev-x86_64`) contain it.
 - **Unpackaged and self-contained** means the output folder runs without an installer.
 
@@ -70,7 +65,7 @@ uploads parts to them while the video plays, at up to 1 MB/s. Fernlight does not
 ports on the router. The video is kept in the `torrents` folder of your data while it plays and then deleted, so it needs
 as much free space as the video is large. No separate program is involved.
 
-Your data is stored in `%LOCALAPPDATA%\Fernlight`. Set `FERNLIGHT_DATA` to use another folder, for example for tests. The account session there is encrypted for your Windows user.
+Your data is stored in `%LOCALAPPDATA%\Fernlight-Rust`, apart from that of the version in C#. Set `FERNLIGHT_DATA` to use another folder, for example for tests. The account session there is encrypted for your Windows user.
 Posters are kept in its `images` folder, up to 512 MB, so they are downloaded once.
 
 ## Connected services and downloads
@@ -102,9 +97,9 @@ Most plugins need a title's number at TMDB. It comes from TMDB if that is connec
 ## YouTube
 
 The YouTube page searches videos, channels and playlists, and plays videos in Fernlight's own player. It reads YouTube
-the way its website does, with [YoutubeExplode](https://github.com/Tyrrrz/YoutubeExplode), because YouTube's official
-access does not hand out videos. **YouTube's terms of service do not allow this**, so whether to use it is up to you. It
-also stops working whenever YouTube changes something, until YoutubeExplode and Fernlight have followed.
+the way its website does, as learned from [YoutubeExplode](https://github.com/Tyrrrz/YoutubeExplode), because YouTube's
+official access does not hand out videos. **YouTube's terms of service do not allow this**, so whether to use it is up to you. It
+also stops working whenever YouTube changes something, until Fernlight has followed.
 
 There is no sign-in. The page suggests videos like those you watched, or what is popular in your region while there are
 none, and the player goes on with what YouTube suggests after a video (Settings, Playback turns this off). For that,
@@ -136,7 +131,7 @@ comes back when you sign out.
 
 ## Compared with Nuvio Desktop
 
-| Feature | Fernlight 0.9 |
+| Feature | Fernlight 0.10 |
 | --- | --- |
 | Add-ons: install, turn off, remove, refresh | Yes |
 | Home rows from add-on catalogues, See all with paging | Yes. Follows an add-on that keeps a catalogue off Home, and rows that fail can be tried again |
@@ -202,18 +197,27 @@ comes back when you sign out.
 | App updates | Says when there is a newer release on GitHub, which can be turned off. Does not install it |
 | Translations | No |
 
+## What the move to Rust changed
+
+The features are the same. windows-reactor cannot do some things that XAML can, so these differ from the version in C#:
+
+- Menus have no pictures, and a tick in front of the text instead of a check mark.
+- The list of TVs is a panel of its own instead of a menu.
+- Pictures do not fly from a card to the details page, and the picture at the top does not move while scrolling.
+- The navigation pane does not show how many downloads are under way.
+
 ## Licence
 
 GNU General Public License, version 3. See `LICENSE`.
 
 Fernlight was written in 2026 with the source of [NuvioDesktop](https://github.com/NuvioMedia/NuvioDesktop) at hand, which
 is by the Nuvio project and its contributors and under the same licence. The rules for what counts as watched
-(`Progress.cs`) follow Nuvio's. Account sync, sign-in, collections, connected services, media servers, debrid and TMDB
-(`Sync.cs`, `Account.cs`, `Collections.cs`, `Connections.cs`, `ServiceSignIn.cs`, `Servers.cs`, `Debrid.cs`, `Extras.cs`)
-were written from reading Nuvio's code and may contain parts based on it, and so was the plugin support in `Plugins`.
-`Plugins/surroundings.js` there is Nuvio's own code. Thank you to its authors.
+(`progress.rs`) follow Nuvio's. Account sync, sign-in, collections, connected services, media servers, debrid and TMDB
+(`sync.rs`, `account.rs`, `collections.rs`, `connections.rs`, `signin.rs`, `servers.rs`, `debrid.rs`, `extras.rs`)
+were written from reading Nuvio's code and may contain parts based on it, and so was the plugin support in `plugins`.
+`plugins/surroundings.js` there is Nuvio's own code. Thank you to its authors.
 
-LibVLC and LibVLCSharp are LGPL 2.1 or later. The mpv
-builds named above are GPL version 3. Torrents use MonoTorrent, ReusableTasks and Mono.Nat (MIT licence).
-YouTube is read with YoutubeExplode (MIT licence).
-Plugins use Jint (BSD 2-clause licence), Acornima (BSD 3-clause licence) and AngleSharp (MIT licence).
+LibVLC is LGPL 2.1 or later. The mpv
+builds named above are GPL version 3. The code that reads YouTube follows YoutubeExplode (MIT licence).
+Torrents use librqbit (Apache licence 2.0) and plugins use QuickJS through rquickjs (MIT licence). The installer lists all
+other Rust packages with their licences.

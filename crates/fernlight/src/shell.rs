@@ -13,7 +13,7 @@ use fernlight_core::downloads::Download;
 use fernlight_core::extras::Person;
 use fernlight_core::lists::WatchStatus;
 use fernlight_core::models::{Episode, MediaItem, StreamSource};
-use fernlight_core::progress::{PlaybackTarget, ProgressEntry};
+use fernlight_core::progress::PlaybackTarget;
 use fernlight_core::requests::{OpenRequest, VIDEO_TYPES, is_video};
 use fernlight_core::storage::log;
 use fernlight_core::updates::{self, NewVersion};
@@ -127,7 +127,6 @@ pub enum Msg {
     DownloadsChanged,
     DownloadFinished(Download),
     Open(OpenRequest),
-    OpenFile(String),
     Notified(HashMap<String, String>),
     ProfileChosen,
     /// In the dialog that is open.
@@ -405,7 +404,6 @@ impl Component for Shell {
                     self.request = Some(request); // After the question about the profile.
                 }
             }
-            Msg::OpenFile(path) => open_file(&path),
             Msg::Notified(choice) => {
                 self.come_forward();
                 if self.started {
@@ -1086,11 +1084,6 @@ async fn look_for_episodes() {
         let names: Vec<&str> = news.iter().skip(MOST_NEWS).map(|g| g[0].series.name.as_str()).collect();
         native::notify("More new episodes", &names.join(", "), None, Choice { text: "", arguments: vec![("do", "")] }, vec![]).await;
     }
-}
-
-/// Asks for a source of something in Continue watching, or plays it from YouTube.
-pub fn resume(entry: &ProgressEntry) {
-    actions::resume(entry.clone(), false);
 }
 
 pub fn play_youtube(video: &YouTubeVideo) {

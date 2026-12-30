@@ -188,7 +188,6 @@ pub enum Service {
     Key(&'static str),
     /// A kind of media server.
     Server(&'static str),
-    Trakt,
 }
 
 pub fn product_name(kind: &str) -> &str {
@@ -286,18 +285,6 @@ impl Component for Connect {
                     .add("password", secret(2, "Password"));
                 product_name(kind)
             }
-            Service::Trakt => {
-                let hint = self.hint.as_deref().unwrap_or(
-                    "Trakt wants you to register an app of your own. Create one on Trakt's page, with urn:ietf:wg:oauth:2.0:oob as the redirect address, \
-                     and copy its client ID and secret to here. Your browser then opens Trakt, where you allow it.",
-                );
-                parts
-                    .add("about", body(hint))
-                    .add("link", link("Create an app at trakt.tv", "https://trakt.tv/oauth/applications/new"))
-                    .add("id", text_box(0, "Client ID", ""))
-                    .add("secret", secret(1, "Client secret"));
-                "Trakt"
-            }
         };
         let buttons = StackPanel::new().orientation(Orientation::Horizontal).spacing(8.0).horizontal_alignment(HorizontalAlignment::Right).children((
             accent_button("Connect", context.callback(|()| ConnectMsg::Start)).min_width(110.0).is_enabled(self.busy.is_none()),
@@ -340,13 +327,6 @@ async fn connect(service: Service, fields: [String; 3], hint: impl Fn(String) + 
         Service::Server(kind) => {
             let server = signin::sign_in(http, kind == "emby", &fields[0], &fields[1], &fields[2]).await?;
             services.connected.add_servers(vec![server])
-        }
-        Service::Trakt => {
-            let (id, secret) = (fields[0].trim(), fields[1].trim());
-            let code = services.trakt.start(id).await?;
-            native::browse(&code.url);
-            hint(format!("Enter the code {} on Trakt's page, which has opened in your browser. This window closes by itself.", code.shown));
-            services.trakt.finish(id, secret, &code).await
         }
     }
 }

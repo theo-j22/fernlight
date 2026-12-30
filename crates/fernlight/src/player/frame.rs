@@ -120,10 +120,6 @@ impl Frame {
         bar.SetButtonPressedBackgroundColor(white(0x22))
     }
 
-    pub fn mode(&self) -> Mode {
-        self.mode.get()
-    }
-
     pub fn is_full_screen(&self) -> bool {
         self.app.Presenter().and_then(|p| p.Kind()).is_ok_and(|k| k == AppWindowPresenterKind::FullScreen)
     }

@@ -95,10 +95,6 @@ impl Look {
         (((self.inner() + gap) / (width + gap)) as usize).max(1)
     }
 
-    pub fn soft(&self) -> Color {
-        if self.dark { Color::argb(0xC5, 255, 255, 255) } else { Color::argb(0x9E, 0, 0, 0) }
-    }
-
     pub fn card(&self) -> Color {
         if self.dark { Color::argb(0x0D, 255, 255, 255) } else { Color::argb(0xB3, 255, 255, 255) }
     }
@@ -280,18 +276,8 @@ pub fn accent_button(text: &str, click: impl IntoUnitCallback) -> Button {
     button(text, click).style(ButtonStyle::Accent)
 }
 
-/// A button with a picture and a text.
-pub fn button_with(code: &str, text: &str, click: impl IntoUnitCallback) -> Button {
-    Button::new().on_click(click).automation_name(text).content(glyph_text(code, text))
-}
-
 pub fn glyph_text(code: &str, text: &str) -> StackPanel {
     StackPanel::new().orientation(Orientation::Horizontal).spacing(8.0).children((glyph(code, 14.0), TextBlock::new().text(text)))
-}
-
-/// A button that is only a picture. Its name shows when the pointer rests on it.
-pub fn icon_button(code: &str, name: &str, click: impl IntoUnitCallback) -> View {
-    Button::new().on_click(click).automation_name(name).style(ButtonStyle::Subtle).padding(8.0).content(glyph(code, 16.0)).tooltip(name)
 }
 
 /// A button without a look of its own, around something that has one.
@@ -319,17 +305,6 @@ pub fn problem(text: &str) -> InfoBar {
 
 pub fn note(severity: InfoBarSeverity, text: &str) -> InfoBar {
     InfoBar::new().severity(severity).is_open(true).is_closable(false).message(text)
-}
-
-/// Says that there is nothing here, in the middle of the page.
-pub fn empty(code: &str, heading: &str, text: &str, action: Option<View>) -> View {
-    let mut parts = Parts::new();
-    parts
-        .add("icon", glyph(code, 48.0).opacity(0.6))
-        .add("heading", section(heading).horizontal_alignment(HorizontalAlignment::Center).text_alignment(TextAlignment::Center))
-        .add("text", body(text).opacity(0.72).text_alignment(TextAlignment::Center).max_width(460.0))
-        .with(action, "action", |a| Border::new().horizontal_alignment(HorizontalAlignment::Center).content(a).into());
-    parts.stack(12.0).horizontal_alignment(HorizontalAlignment::Center).vertical_alignment(VerticalAlignment::Center).margin(36.0).into()
 }
 
 /// A page with a title, as wide as the window.
@@ -445,10 +420,6 @@ impl Choices {
         let inside = std::mem::replace(&mut self.items, before);
         self.items.push(MenuItem::submenu(format!("sub {}", self.items.len()), text, inside));
         self
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.items.is_empty()
     }
 
     pub fn menu(self) -> Menu {

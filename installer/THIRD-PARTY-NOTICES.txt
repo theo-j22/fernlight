@@ -16,34 +16,22 @@ Parts by others that this installer contains:
     Source: https://www.videolan.org/vlc/download-sources.html and https://code.videolan.org/videolan/vlc
     Packaging: https://code.videolan.org/videolan/libvlc-nuget
 
-  LibVLCSharp 3.10.2, by VideoLAN and contributors
-    GNU Lesser General Public License, version 2.1 or later (licenses\LGPL-2.1).
-    It is compiled into Fernlight.exe. With Fernlight's source you can build the app with another version.
-    Source: https://code.videolan.org/videolan/LibVLCSharp
+  Windows App SDK and WinUI 2.6.4, by Microsoft
+    Microsoft licence terms (licenses\WindowsAppSDK-license.txt).
+    Notices: licenses\WindowsAppSDK-notice.txt, WinUI-notice.txt
 
-  Windows App SDK, WinUI and Windows ML, by Microsoft
-    Microsoft licence terms (licenses\WindowsAppSDK-license.txt, WindowsAppSDK-ML-license.txt, WindowsML-license.txt).
-    Notices: licenses\WindowsAppSDK-notice.txt, WinUI-notice.txt, WindowsML-ThirdPartyNotices.txt
-
-  WebView2 loader, by Microsoft
+  WebView2 1.0.4078.44, by Microsoft
     licenses\WebView2-LICENSE.txt, WebView2-NOTICE.txt
 
-  .NET, by the .NET Foundation and contributors
-    MIT licence (licenses\dotnet-license.txt). Notices: licenses\dotnet-notice.txt
+  Rust packages, among them windows-rs and windows-reactor by Microsoft, librqbit, rquickjs with QuickJS, and dom_query
+    They are compiled into Fernlight.exe. The list with their licences and addresses is licenses\rust-packages.txt.
+    Those under the Mozilla Public License 2.0 are unmodified, and their source is at the addresses in the list.
 
-  MonoTorrent 3.0.2, Mono.Nat 3.0.0 and ReusableTasks 4.0.0, by Alan McGovern and contributors
-    MIT licence (licenses\MonoTorrent-license.txt, Mono.Nat-license.txt, ReusableTasks-license.txt).
-    Compiled into Fernlight.exe. Source: https://github.com/alanmcgovern/monotorrent, https://github.com/mono/Mono.Nat
-    and https://github.com/alanmcgovern/ReusableTasks
+  The Rust standard library, by the Rust project and contributors
+    MIT or Apache licence, version 2.0. Notices: licenses\rust-library.html
 
   YoutubeExplode 6.6.4, by Oleksii Holub: MIT licence (licenses\YoutubeExplode-license.txt)
-    Compiled into Fernlight.exe. Source: https://github.com/Tyrrrz/YoutubeExplode
-
-  Jint 4.18.2, by Sebastien Ros and contributors: BSD 2-Clause licence (licenses\Jint-license.txt)
-  Acornima 1.9.1, by Adam Simon and contributors: BSD 3-Clause licence (licenses\Acornima-license.txt)
-  AngleSharp 1.11.3, by AngleSharp and contributors: MIT licence (licenses\AngleSharp-license.txt)
-    Compiled into Fernlight.exe. They run Nuvio plugins. Source: https://github.com/sebastienros/jint,
-    https://github.com/adams85/acornima and https://github.com/AngleSharp/AngleSharp
+    Fernlight's code for YouTube is based on it. Source: https://github.com/Tyrrrz/YoutubeExplode
 
   mpv (libmpv-2.dll), by the mpv project and contributors
     GNU Lesser General Public License, version 2.1 or later (licenses\mpv\mpv-LGPL-2.1.txt). Built for Fernlight from the
