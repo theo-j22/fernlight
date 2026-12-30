@@ -1726,7 +1726,7 @@ impl PlayerView {
         if self.mode == Mode::Full {
             tell(Msg::PlayerLeft);
         }
-        (self.mode, self.pointer_in, self.over_bar) = (mode, false, false);
+        (self.mode, self.pointer_in, self.over_bar, self.run.hovered) = (mode, false, false, None);
         self.hot.mode.set(mode);
         frame.set_mode(mode);
         self.wake();

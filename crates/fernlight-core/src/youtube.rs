@@ -159,6 +159,8 @@ fn picture(sources: &[Value]) -> Option<String> {
 enum Problem {
     /// It has a file, but does not give it to this visitor.
     Refused,
+    /// It takes this app for a robot.
+    Suspicious,
     /// It does not play this video here.
     Unplayable(Error),
     Other(Error),
@@ -174,6 +176,7 @@ impl From<Problem> for Error {
     fn from(problem: Problem) -> Self {
         match problem {
             Problem::Refused => Error::temporary("YouTube refuses to send this video. Try again in a few minutes."),
+            Problem::Suspicious => Error::temporary("YouTube wants this connection to sign in first, which Fernlight cannot do. Try again later."),
             Problem::Unplayable(error) | Problem::Other(error) => error,
         }
     }
@@ -200,7 +203,7 @@ fn check_status(status: u16) -> Result<()> {
 fn unplayable(reason: Option<String>) -> Problem {
     let reason = reason.unwrap_or_default();
     if contains_ignoring_case(&reason, "not a bot") {
-        return Problem::Other(Error::temporary("YouTube wants this connection to sign in first, which Fernlight cannot do. Try again later."));
+        return Problem::Suspicious;
     }
     Problem::Unplayable(Error::new(match reason.trim().trim_end_matches('.') {
         "" => "YouTube does not play this video here.".into(),
@@ -560,7 +563,7 @@ impl YouTube {
             "osVersion": "26.5.23O471", "visitorData": name, "hl": "en", "gl": "US", "utcOffsetMinutes": 0,
         });
         match self.player_as(visitor, id, vision, VISION).await {
-            Err(Problem::Unplayable(_)) => {}
+            Err(Problem::Unplayable(_) | Problem::Suspicious) => {}
             answer => return answer,
         }
         let android = json!({
