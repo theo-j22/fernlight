@@ -47,6 +47,10 @@ thread_local! {
 
 /// F5 was pressed.
 pub static REFRESH: LazyLock<Event> = LazyLock::new(Event::default);
+/// The user wants to search for this.
+pub static SEARCHED: LazyLock<Event<String>> = LazyLock::new(Event::default);
+/// What stands in the empty search box.
+pub const SEARCH: &str = "Search YouTube, or paste a link";
 
 pub struct YouTubePage {
     data: Rc<RefCell<Data>>,
@@ -58,7 +62,7 @@ pub struct YouTubePage {
 pub enum YouTubeMsg {
     Changed,
     Typed(String),
-    Submit,
+    Submit(String),
     Kind(usize),
     Refresh,
     Latest(String, Result<Vec<YouTubeVideo>>),
@@ -95,6 +99,12 @@ impl Component for YouTubePage {
                 done.clone().complete(YouTubeMsg::Refresh);
             })
         });
+        watches.push({
+            let done = context.completion();
+            SEARCHED.watch(move |text| {
+                done.clone().complete(YouTubeMsg::Submit(text.clone()));
+            })
+        });
         let mut page = Self { data: PAGE.with(Rc::clone), scroller, latest: None, _watches: watches };
         page.start(false, context);
         page
@@ -119,8 +129,9 @@ impl Component for YouTubePage {
                     self.start(false, context);
                 }
             }
-            YouTubeMsg::Submit => {
-                let text = data.typed.trim().to_owned();
+            YouTubeMsg::Submit(text) => {
+                data.typed.clone_from(&text);
+                let text = text.trim().to_owned();
                 if text.is_empty() {
                     return;
                 }
@@ -183,12 +194,12 @@ impl Component for YouTubePage {
         ));
         let query = AutoSuggestBox::new()
             .automation_name("Search YouTube")
-            .placeholder_text("Search YouTube, or paste a link")
+            .placeholder_text(SEARCH)
             .query_icon(Symbol::Find)
             .text(&data.typed)
             .on_text_changed(context.callback(|t: Rc<str>| YouTubeMsg::Typed(t.to_string())));
         let mut parts = Parts::new();
-        parts.add("title", head).add("query", on_enter(query, context.callback(|()| YouTubeMsg::Submit)).width(look.inner().min(560.0)).margin(side).horizontal_alignment(HorizontalAlignment::Left));
+        parts.add("title", head).add("query", query.width(look.inner().min(560.0)).margin(side).horizontal_alignment(HorizontalAlignment::Left));
         let searching = !data.query.is_empty();
         if searching {
             parts.add("kinds", Border::new().margin(side).content(tabs(&["Videos", "Channels", "Playlists"], data.kind, context.callback(YouTubeMsg::Kind))));

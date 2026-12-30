@@ -9,17 +9,19 @@ use fernlight_core::storage::log;
 use windows::Foundation::{IClosable, PropertyValue};
 use windows::Win32::Foundation::HWND;
 use windows_collections::IMap;
-use windows_core::{EventRevoker, HSTRING, IInspectable, Interface, Ref, Result};
+use windows_core::{EventRevoker, HSTRING, IInspectable, Interface, Ref, Result, Weak};
 
 use crate::winui::*;
 
 /// What happens in a window.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum Happened {
     /// It is known from now on.
     Known,
     SideBack,
     SideForward,
+    /// Enter or the button of a search box, with the text that stands there while it is empty, and the one that is in it.
+    Searched(String, String),
 }
 
 type Listener = Rc<dyn Fn(Happened)>;
@@ -29,6 +31,7 @@ thread_local! {
     static LISTENERS: RefCell<HashMap<u64, Listener>> = RefCell::default();
     static ROOTS: RefCell<HashMap<u64, XamlRoot>> = RefCell::default();
     static PRESSES: RefCell<HashMap<u64, EventRevoker>> = RefCell::default();
+    static BOXES: RefCell<Vec<(Weak<IAutoSuggestBox>, EventRevoker)>> = const { RefCell::new(Vec::new()) };
 }
 
 fn id(window: HWND) -> u64 {
@@ -68,6 +71,7 @@ pub fn start() {
 fn note(element: &UIElement) -> Result<()> {
     let root = element.XamlRoot()?;
     let window = root.cast::<IXamlRoot2>()?.ContentIslandEnvironment()?.AppWindowId()?.value;
+    hear_searches(element, window)?;
     if ROOTS.with_borrow(|roots| roots.contains_key(&window)) {
         return Ok(());
     }
@@ -86,6 +90,34 @@ fn note(element: &UIElement) -> Result<()> {
     })?;
     PRESSES.with_borrow_mut(|all| all.insert(window, pressed));
     tell(window, Happened::Known);
+    Ok(())
+}
+
+/// Reactor does not tell when the user wants to search. What has the focus is inside of the search box.
+fn hear_searches(element: &UIElement, window: u64) -> Result<()> {
+    const DEPTH: usize = 6;
+    let mut at: DependencyObject = element.cast()?;
+    for _ in 0..DEPTH {
+        if let Ok(found) = at.cast::<IAutoSuggestBox>() {
+            let known = BOXES.with_borrow_mut(|boxes| {
+                boxes.retain(|(b, _)| b.upgrade().is_some());
+                boxes.iter().any(|(b, _)| b.upgrade().is_some_and(|b| b == found))
+            });
+            if !known {
+                let name = found.PlaceholderText()?;
+                let heard = found.QuerySubmitted(move |_, args| {
+                    if let Some(text) = args.as_ref().and_then(|a| a.QueryText().ok()) {
+                        tell(window, Happened::Searched(name.clone(), text));
+                    }
+                })?;
+                let found = found.downgrade()?;
+                BOXES.with_borrow_mut(|boxes| boxes.push((found, heard)));
+            }
+            break;
+        }
+        let Ok(parent) = VisualTreeHelper::GetParent(&at) else { break };
+        at = parent;
+    }
     Ok(())
 }
 
@@ -190,4 +222,15 @@ pub fn move_focus(window: HWND, direction: FocusNavigationDirection) {
         FocusManager::TryFocusAsync(&next, FocusState::Keyboard).map(drop)
     };
     go().ok();
+}
+
+/// Lets the wheel scroll the page while the mouse is over a row that scrolls sideways.
+pub fn free_wheel(window: HWND) {
+    each(window, &|element| {
+        if let Ok(view) = element.cast::<IScrollView>()
+            && view.ContentOrientation().is_ok_and(|o| o == ScrollingContentOrientation::Horizontal)
+        {
+            view.SetIgnoredInputKinds(ScrollingInputKinds::MouseWheel).ok();
+        }
+    });
 }

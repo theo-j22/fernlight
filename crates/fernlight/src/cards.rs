@@ -144,7 +144,7 @@ pub fn progress_strip(entry: &ProgressEntry, width: f64) -> View {
         .vertical_alignment(VerticalAlignment::Bottom)
         .is_hit_test_visible(false)
         .children((
-            Image::new().source_data(shade()).stretch(Stretch::Fill),
+            Image::new().source_data(shade()).height(if entry.fraction() > 0.0 { 84.0 } else { 70.0 }).stretch(Stretch::Fill),
             Border::new().padding(Thickness::new(EDGE, 36.0, EDGE, EDGE)).content(lines.stack(8.0)),
         ))
         .into()
@@ -644,10 +644,13 @@ pub struct RowView {
     metrics: Rc<std::cell::Cell<ScrollViewMetrics>>,
     /// The cards past the right edge wait until the user goes there.
     all: bool,
+    entered: bool,
     _watch: ElementObservation,
 }
 
 pub enum RowMsg {
+    /// The mouse is over it.
+    Entered,
     Scroll(f64),
     All,
 }
@@ -679,12 +682,18 @@ impl Component for RowView {
                 }
             }
         });
-        Self { scroller, metrics, all, _watch: watch }
+        Self { scroller, metrics, all, entered: false, _watch: watch }
     }
 
     fn update(&mut self, message: RowMsg, _: &ComponentContext<Self>) {
         match message {
             RowMsg::All => self.all = true,
+            RowMsg::Entered => {
+                self.all = true;
+                if !std::mem::replace(&mut self.entered, true) {
+                    crate::roots::free_wheel(crate::shell::window());
+                }
+            }
             RowMsg::Scroll(share) => {
                 self.all = true;
                 let now = self.metrics.get();
@@ -733,7 +742,7 @@ impl Component for RowView {
                 let cards = StackPanel::new().orientation(Orientation::Horizontal).spacing(4.0).margin(Thickness::xy(30.0, 0.0)).keyed_children(cards);
                 parts.add(
                     "cards",
-                    Border::new().on_pointer_entered(context.callback(|_: PointerEventInfo| RowMsg::All)).on_got_focus(context.callback(|_: FocusEventInfo| RowMsg::All)).content(
+                    Border::new().on_pointer_entered(context.callback(|_: PointerEventInfo| RowMsg::Entered)).on_got_focus(context.callback(|_: FocusEventInfo| RowMsg::All)).content(
                         ScrollView::new()
                             .element_ref(&self.scroller)
                             .content_orientation(ScrollingContentOrientation::Horizontal)

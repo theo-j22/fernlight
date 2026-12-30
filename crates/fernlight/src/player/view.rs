@@ -917,6 +917,7 @@ impl PlayerView {
             let sender = context.sender();
             move |happened| {
                 sender.send(match happened {
+                    Happened::Searched(..) => return,
                     Happened::Known => PlayerMsg::Known,
                     Happened::SideBack => PlayerMsg::Side(true),
                     Happened::SideForward => PlayerMsg::Side(false),
@@ -1025,6 +1026,8 @@ impl PlayerView {
         self.register(context.sender());
         self.begin_run();
         self.show_media();
+        // Not on the button of the panel that this may have been chosen from.
+        self.root.request_focus();
         self.wake();
         self.open();
     }

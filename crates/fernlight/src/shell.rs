@@ -108,7 +108,7 @@ pub enum Msg {
     Typed(String),
     SearchFocus(bool),
     Suggestion(String),
-    SearchKey(u32),
+    Search(String),
     // Dialogs
     Ask(Dialog),
     DialogClosed(ContentDialogResult),
@@ -212,7 +212,6 @@ pub struct Shell {
     search: String,
     search_box: ElementRef<AutoSuggestBox>,
     suggestions: Vec<String>,
-    arrows: bool,
     dialog: Option<Dialog>,
     waiting_dialogs: Vec<Dialog>,
     active_downloads: usize,
@@ -278,7 +277,6 @@ impl Component for Shell {
             search: String::new(),
             search_box: ElementRef::new(),
             suggestions: Vec::new(),
-            arrows: false,
             dialog: None,
             waiting_dialogs: Vec::new(),
             active_downloads: 0,
@@ -360,16 +358,10 @@ impl Component for Shell {
             }
             Msg::Suggestion(text) => {
                 self.search = text;
-                // With the arrow keys the user is still choosing.
-                if !std::mem::take(&mut self.arrows) {
-                    self.submit();
-                }
             }
-            Msg::SearchKey(key) => {
-                self.arrows = matches!(key, 0x26 | 0x28);
-                if key == VirtualKey::ENTER.0 {
-                    self.submit();
-                }
+            Msg::Search(text) => {
+                self.search = text;
+                self.submit();
             }
             Msg::Ask(dialog) => self.ask(dialog),
             Msg::DialogClosed(result) => self.dialog_closed(result),
@@ -539,10 +531,6 @@ impl Shell {
                             }
                         }
                     })
-                    .on_preview_key_down(RoutedCallback::new(move |info: KeyEventInfo| {
-                        sender.send(Msg::SearchKey(info.key.0));
-                        false
-                    }))
                     .content(search),
             );
         }
@@ -698,6 +686,8 @@ impl Shell {
             Happened::Known => {}
             Happened::SideBack => tell(Msg::Back),
             Happened::SideForward => tell(Msg::Forward),
+            Happened::Searched(place, text) if place == pages::youtube::SEARCH => pages::youtube::SEARCHED.raise(&text),
+            Happened::Searched(_, text) => tell(Msg::Search(text)),
         });
         pad::attach(window, |button| tell(Msg::Pad(button.0)));
         self.taskbar = Some(Taskbar::new(window));

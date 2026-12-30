@@ -13,8 +13,10 @@ pub const CHOICES: [(&str, u32); 7] =
 
 /// WinUI reads these when it creates its brushes, so this has to run before the first window.
 pub fn apply(name: &str) -> Result<()> {
-    let Some((_, color)) = CHOICES.iter().find(|(n, _)| *n == name) else { return Ok(()) };
     let resources: IMap<IInspectable, IInspectable> = Application::Current()?.Resources()?.cast()?;
+    // The list of sources needs more room than dialogs usually have.
+    resources.Insert(&PropertyValue::CreateString(&HSTRING::from("ContentDialogMaxWidth"))?, &PropertyValue::CreateDouble(720.0)?)?;
+    let Some((_, color)) = CHOICES.iter().find(|(n, _)| *n == name) else { return Ok(()) };
     let set = |name: &str, color: Color| -> Result<()> {
         resources.Insert(&PropertyValue::CreateString(&HSTRING::from(name))?, &IReference::from(color).cast::<IInspectable>()?)?;
         Ok(())

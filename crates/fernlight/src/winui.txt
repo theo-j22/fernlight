@@ -61,3 +61,5 @@
   Microsoft::UI::Xaml::Controls::IScrollView::{put_IgnoredInputKinds,get_ContentOrientation}
   Microsoft::UI::Xaml::Controls::ScrollingInputKinds::MouseWheel
   Microsoft::UI::Xaml::Controls::ScrollingContentOrientation::Horizontal
+  Microsoft::UI::Xaml::Controls::IAutoSuggestBox::{QuerySubmitted,get_PlaceholderText}
+  Microsoft::UI::Xaml::Controls::IAutoSuggestBoxQuerySubmittedEventArgs::get_QueryText

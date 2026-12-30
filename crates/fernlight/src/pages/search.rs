@@ -145,13 +145,13 @@ impl Component for Search {
         let mut parts = Parts::new();
         parts
             .add("title", title(&format!("Results for “{query}”")).margin(side))
-            .add("kinds", Border::new().margin(Thickness::xy(24.0, 0.0)).content(tabs(names, data.kind, context.callback(SearchMsg::Kind))));
+            .add("kinds", Border::new().margin(Thickness::xy(36.0, 0.0)).content(tabs(names, data.kind, context.callback(SearchMsg::Kind))));
         if data.kind == YOUTUBE {
             parts
                 .add(
                     "youtube kinds",
                     Border::new()
-                        .margin(Thickness::xy(24.0, 0.0))
+                        .margin(Thickness::xy(36.0, 0.0))
                         .content(tabs(&["Videos", "Channels", "Playlists"], data.youtube_kind, context.callback(SearchMsg::YouTubeKind))),
                 )
                 .add("found", {
