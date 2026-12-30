@@ -433,7 +433,8 @@ impl YouTube {
 
     /// The latest videos of these channels, newest first, from the feeds that YouTube offers for this.
     pub async fn latest(&self, channels: &[YouTubeChannel]) -> Result<Vec<YouTubeVideo>> {
-        let answers: Vec<_> = futures::stream::iter(channels.iter().map(|c| self.feed(c))).buffer_unordered(FEEDS_AT_ONCE).collect().await;
+        let asks: Vec<futures::future::BoxFuture<_>> = channels.iter().map(|c| futures::FutureExt::boxed(self.feed(c))).collect();
+        let answers: Vec<_> = futures::stream::iter(asks).buffer_unordered(FEEDS_AT_ONCE).collect().await;
         let mut found = vec![];
         let mut problem = None;
         for answer in answers {

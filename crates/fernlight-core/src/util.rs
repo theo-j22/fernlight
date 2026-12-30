@@ -75,21 +75,51 @@ impl<T> Locked<T> for Mutex<T> {
 type Listener<T> = Arc<dyn Fn(&T) + Send + Sync>;
 
 /// Tells everyone who asked for it that something has happened, on the thread where it did.
-pub struct Event<T = ()>(Mutex<Vec<Listener<T>>>);
+pub struct Event<T = ()>(Arc<Mutex<Vec<(u64, Listener<T>)>>>);
 
-impl<T> Default for Event<T> {
-    fn default() -> Self {
-        Self(Mutex::new(Vec::new()))
+/// Stops listening when it is dropped.
+#[must_use]
+pub struct Watch(Option<Box<dyn FnOnce() + Send>>);
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        if let Some(stop) = self.0.take() {
+            stop();
+        }
     }
 }
 
-impl<T> Event<T> {
+impl<T> Default for Event<T> {
+    fn default() -> Self {
+        Self(Arc::default())
+    }
+}
+
+impl<T: 'static> Event<T> {
+    /// Listens for as long as the app runs.
     pub fn listen(&self, listener: impl Fn(&T) + Send + Sync + 'static) {
-        self.0.hold().push(Arc::new(listener));
+        self.add(listener);
+    }
+
+    /// Listens until the answer is dropped.
+    pub fn watch(&self, listener: impl Fn(&T) + Send + Sync + 'static) -> Watch {
+        let (id, listeners) = (self.add(listener), Arc::downgrade(&self.0));
+        Watch(Some(Box::new(move || {
+            if let Some(listeners) = listeners.upgrade() {
+                listeners.hold().retain(|(other, _)| *other != id);
+            }
+        })))
+    }
+
+    fn add(&self, listener: impl Fn(&T) + Send + Sync + 'static) -> u64 {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.0.hold().push((id, Arc::new(listener)));
+        id
     }
 
     pub fn raise(&self, value: &T) {
-        let listeners = self.0.hold().clone();
+        let listeners: Vec<_> = self.0.hold().iter().map(|(_, listener)| listener.clone()).collect();
         for listener in listeners {
             listener(value);
         }

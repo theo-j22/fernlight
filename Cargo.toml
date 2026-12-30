@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/fernlight-core"]
+members = ["crates/fernlight", "crates/fernlight-core"]
 
 [workspace.package]
 version = "0.10.0"
@@ -27,3 +27,14 @@ panic = "unwind"
 [workspace.lints.clippy]
 type_complexity = "allow"
 new_without_default = "allow"
+
+# Microsoft's Rust for Windows, all from the same commit. The published 0.101.0 has no mouse wheel events yet.
+[workspace.dependencies]
+windows = { git = "https://github.com/microsoft/windows-rs", rev = "c275f851c802f4e9fb973f306aeafefd79eb3bad" }
+windows-core = { git = "https://github.com/microsoft/windows-rs", rev = "c275f851c802f4e9fb973f306aeafefd79eb3bad" }
+windows-reactor = { git = "https://github.com/microsoft/windows-rs", rev = "c275f851c802f4e9fb973f306aeafefd79eb3bad" }
+windows-reactor-setup = { git = "https://github.com/microsoft/windows-rs", rev = "c275f851c802f4e9fb973f306aeafefd79eb3bad" }
+windows-collections = { git = "https://github.com/microsoft/windows-rs", rev = "c275f851c802f4e9fb973f306aeafefd79eb3bad" }
+windows-future = { git = "https://github.com/microsoft/windows-rs", rev = "c275f851c802f4e9fb973f306aeafefd79eb3bad" }
+windows-reference = { git = "https://github.com/microsoft/windows-rs", rev = "c275f851c802f4e9fb973f306aeafefd79eb3bad" }
+windows-time = { git = "https://github.com/microsoft/windows-rs", rev = "c275f851c802f4e9fb973f306aeafefd79eb3bad" }
