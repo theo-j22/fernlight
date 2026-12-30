@@ -31,7 +31,7 @@ if (-not (Test-Path "$PSScriptRoot\mpv\libmpv-2.dll") -or (Get-ChildItem "$PSScr
 $cargo = if ($env:CARGO_HOME) { [IO.Path]::GetFullPath($env:CARGO_HOME) } else { "$env:USERPROFILE\.cargo" }
 $sysroot = [IO.Path]::GetFullPath((rustc --print sysroot))
 $env:CARGO_ENCODED_RUSTFLAGS = @("--remap-path-prefix=$cargo=/cargo", "--remap-path-prefix=$sysroot=/rust", "--remap-path-prefix=$root=/fernlight", "--remap-path-prefix=$target=/target", '-Clink-arg=/PDBALTPATH:%_PDB%') -join [char]0x1f
-$env:CFLAGS = "/d1trimfile:$cargo\"; $env:CXXFLAGS = $env:CFLAGS
+$env:CFLAGS = "/d1trimfile:$cargo\ /d1trimfile:$target\"; $env:CXXFLAGS = $env:CFLAGS
 $env:CARGO_TARGET_DIR = $target
 Push-Location $root
 try { cargo build --release --locked -p fernlight } finally { Pop-Location }

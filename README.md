@@ -204,7 +204,6 @@ The features are the same. windows-reactor cannot do some things that XAML can, 
 - Menus have no pictures, and a tick in front of the text instead of a check mark.
 - The list of TVs is a panel of its own instead of a menu.
 - Pictures do not fly from a card to the details page, and the picture at the top does not move while scrolling.
-- The navigation pane does not show how many downloads are under way.
 
 ## Licence
 

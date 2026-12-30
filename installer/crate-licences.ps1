@@ -32,7 +32,7 @@ foreach ($package in $packages) {
         if ($texts[$text] -notcontains "$($package.name) $($package.version)") { $texts[$text] += "$($package.name) $($package.version)" }
     }
 }
-$parts = @("Rust packages in Fernlight.exe`n`nTheir source is at https://crates.io or the address named here. All are unmodified. Their licences follow the list.`n`n" + ($list -join "`n"))
+$parts = @("Rust packages in Fernlight.exe`n`nTheir source is at https://crates.io or the address named here. All are unmodified. Their licences follow the list. Where a package has no`nlicence file, its text is the one of the same name below, or for governor in governor-license.txt.`n`n" + ($list -join "`n"))
 foreach ($text in $texts.Keys) { $parts += ('-' * 100) + "`n" + ($texts[$text] -join ', ') + "`n`n" + $text }
 [IO.File]::WriteAllText($Output, (($parts -join "`n`n") + "`n").Replace("`n", "`r`n"))
 "$($list.Count) packages, $($texts.Count) licence texts"
