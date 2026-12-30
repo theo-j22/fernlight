@@ -300,7 +300,7 @@ pub fn bare_button(click: impl IntoUnitCallback) -> Button {
     Button::new()
         .on_click(click)
         .background(clear)
-        .padding(6.0)
+        .padding(5.0)
         .horizontal_content_alignment(HorizontalAlignment::Stretch)
         .vertical_content_alignment(VerticalAlignment::Stretch)
         .resource_overrides(

@@ -385,9 +385,9 @@ impl Details {
         let small = |code: &str, name: &str, click: Callback<()>| Button::new().on_click(click).automation_name(name).padding(Thickness::xy(14.0, 10.0)).content(glyph(code, 16.0));
         let mut all: Vec<(f64, KeyedView)> = Vec::new();
         let mut add = |width: f64, name: &str, view: View| all.push((width, keyed(name, view)));
-        let words = |text: &str| text.chars().count() as f64 * 7.5;
+        let words = |text: &str| text.chars().count() as f64 * 6.6;
         add(
-            66.0 + words(&play),
+            (66.0 + words(&play)).max(if roomy { 140.0 } else { 0.0 }),
             "play",
             Button::new()
                 .style(ButtonStyle::Accent)
@@ -410,7 +410,7 @@ impl Details {
         };
         let is_saved = entry.is_some();
         add(
-            if roomy { 60.0 + words(saved) } else { 48.0 },
+            if roomy { 53.0 + words(saved) } else { 48.0 },
             "saved",
             ToggleButton::new()
                 .is_checked(Some(is_saved))
@@ -449,7 +449,7 @@ impl Details {
         let text = if done { "Saved offline" } else if download.is_some() { "Saving" } else { "Save offline" };
         let which = join([Some(text), Some(&label)]);
         add(
-            if roomy { 60.0 + words(text) } else { 48.0 },
+            if roomy { 53.0 + words(text) } else { 48.0 },
             "save",
             Button::new()
                 .on_click(context.callback(|()| DetailsMsg::Save(None)))

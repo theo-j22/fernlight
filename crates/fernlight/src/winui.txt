@@ -23,10 +23,6 @@
   Microsoft::UI::Xaml::Application::Current
   Microsoft::UI::Xaml::IApplication::get_Resources
   Microsoft::UI::Xaml::ResourceDictionary::CreateInstance
-  Microsoft::Graphics::Display::DisplayInformation::CreateForWindowId
-  Microsoft::Graphics::Display::IDisplayInformation::{GetAdvancedColorInfo,add_AdvancedColorInfoChanged,remove_AdvancedColorInfoChanged}
-  Microsoft::Graphics::Display::IDisplayAdvancedColorInfo::{get_CurrentAdvancedColorKind,get_MaxLuminanceInNits,get_SdrWhiteLevelInNits}
-  Microsoft::Graphics::Display::DisplayAdvancedColorKind::HighDynamicRange
   Microsoft::Windows::AppNotifications::AppNotification
   Microsoft::Windows::AppNotifications::AppNotificationManager::{IsSupported,get_Default}
   Microsoft::Windows::AppNotifications::IAppNotificationManager::{Register,Unregister,Show,add_NotificationInvoked,remove_NotificationInvoked}
@@ -37,19 +33,31 @@
   Microsoft::UI::Xaml::Input::FindNextElementOptions
   Microsoft::UI::Xaml::Input::IFindNextElementOptions::put_SearchRoot
   Microsoft::UI::Xaml::Input::FocusNavigationDirection::{Up,Down,Left,Right}
-  Microsoft::UI::Xaml::Input::PointerEventHandler
   Microsoft::UI::Xaml::Input::IPointerRoutedEventArgs::{GetCurrentPoint,put_Handled}
   Microsoft::UI::Xaml::IRoutedEventArgs::get_OriginalSource
   Microsoft::UI::Input::IPointerPoint::get_Properties
   Microsoft::UI::Input::IPointerPointProperties::get_PointerUpdateKind
   Microsoft::UI::Input::PointerUpdateKind::{XButton1Pressed,XButton2Pressed}
-  Microsoft::UI::Xaml::UIElement::{get_PointerMovedEvent,get_PointerPressedEvent}
-  Microsoft::UI::Xaml::IUIElement::{AddHandler,get_XamlRoot}
+  Microsoft::UI::Xaml::IUIElement::{PointerPressed,get_XamlRoot}
   Microsoft::UI::Xaml::IUIElementProtected::put_ProtectedCursor
   Microsoft::UI::Xaml::IXamlRoot::get_Content
   Microsoft::UI::Xaml::FocusState::Keyboard
   Microsoft::UI::Input::InputSystemCursor::Create
-  Microsoft::UI::Input::InputSystemCursorShape::Hand
+  Microsoft::UI::Input::InputSystemCursorShape::{Hand,Arrow}
   Microsoft::UI::Xaml::Media::VisualTreeHelper::{GetParent,GetOpenPopupsForXamlRoot}
   Microsoft::UI::Xaml::Controls::Primitives::IPopup::get_Child
   Microsoft::UI::Xaml::Media::SolidColorBrush::CreateInstanceWithColor
+
+  Microsoft::UI::Xaml::IXamlRoot2::get_ContentIslandEnvironment
+  Microsoft::UI::Content::IContentIslandEnvironment::get_AppWindowId
+  Microsoft::UI::Xaml::IFrameworkElement::{get_Resources,put_Resources}
+  Microsoft::UI::Xaml::Media::Imaging::WriteableBitmap::CreateInstanceWithDimensions
+  Microsoft::UI::Xaml::Media::Imaging::IWriteableBitmap::{get_PixelBuffer,Invalidate}
+  Microsoft::UI::Xaml::Media::VisualTreeHelper::{GetChildrenCount,GetChild}
+  Microsoft::UI::Xaml::Controls::ISlider::{put_IsThumbToolTipEnabled,get_StepFrequency}
+  Microsoft::UI::Xaml::Controls::Primitives::IButtonBase::get_IsPressed
+  Microsoft::UI::Xaml::Controls::IToolTip::get_IsOpen
+  Microsoft::UI::Xaml::IUIElement::get_FocusState
+  Microsoft::UI::Xaml::Controls::IScrollView::{put_IgnoredInputKinds,get_ContentOrientation}
+  Microsoft::UI::Xaml::Controls::ScrollingInputKinds::MouseWheel
+  Microsoft::UI::Xaml::Controls::ScrollingContentOrientation::Horizontal

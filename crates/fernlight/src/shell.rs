@@ -20,7 +20,9 @@ use fernlight_core::updates::{self, NewVersion};
 use fernlight_core::util::{Locked, Time, contains_ignoring_case, file_name, file_url, spawn, unescape};
 use fernlight_core::window::WindowPlace;
 use fernlight_core::youtube::{YouTubeItem, YouTubeVideo, is_address};
+use windows::Gaming::Input::GamepadButtons;
 use windows::Win32::Foundation::{HWND, LRESULT};
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, WM_ACTIVATE, WM_CLOSE};
 use windows_reactor::*;
 
@@ -29,8 +31,11 @@ use crate::dialogs::{self, Dialog};
 use crate::native::{self, Choice, Taskbar};
 use crate::pages;
 use crate::player::{self, PlayerRequest};
+use crate::pad;
+use crate::roots::{self, Happened};
 use crate::services::{VERSION, now, services, settings};
 use crate::ui::*;
+use crate::winui::FocusNavigationDirection;
 
 /// What can be shown in the window.
 #[derive(Clone, PartialEq)]
@@ -130,6 +135,7 @@ pub enum Msg {
     PinEntered(Option<String>),
     Dropped(Vec<String>),
     PlayerLeft,
+    Pad(u32),
 }
 
 static SHELL: Mutex<Option<ComponentCompletion<Msg>>> = Mutex::new(None);
@@ -436,6 +442,7 @@ impl Component for Shell {
                 }
             }
             Msg::PlayerLeft => native::update_jump_list(),
+            Msg::Pad(button) => self.pad(GamepadButtons(button)),
         }
     }
 
@@ -489,7 +496,14 @@ impl Shell {
                 let last = last.within(fernlight_core::window::Rect::new(area.left, area.top, area.right, area.bottom));
                 visuals = visuals.initial_placement(WindowPlacement { x: last.x, y: last.y, width: last.width, height: last.height, maximized: last.maximized });
             }
-            None => visuals = visuals.client_size(1280.0, 800.0),
+            None => {
+                let area = native::work_area(HWND::default());
+                let (width, height) = ((area.right - area.left) * 4 / 5, (area.bottom - area.top) * 4 / 5);
+                let scale = native::scale();
+                let (width, height) = (width.min((1600.0 * scale) as i32), height.min((1000.0 * scale) as i32));
+                let (x, y) = (area.left + (area.right - area.left - width) / 2, area.top + (area.bottom - area.top - height) / 2);
+                visuals = visuals.initial_placement(WindowPlacement { x, y, width, height, maximized: false });
+            }
         }
         visuals
     }
@@ -640,6 +654,28 @@ impl Shell {
         })
     }
 
+    // Game controller
+
+    fn pad(&mut self, button: GamepadButtons) {
+        let (window, flyout) = (self.window, roots::has_flyout(self.window));
+        let go = |direction, key| {
+            // Menus and lists know what to do with the arrow keys themselves.
+            if flyout { native::press(key) } else { roots::move_focus(window, direction) }
+        };
+        match button {
+            GamepadButtons::DPadUp => go(FocusNavigationDirection::Up, VK_UP),
+            GamepadButtons::DPadDown => go(FocusNavigationDirection::Down, VK_DOWN),
+            GamepadButtons::DPadLeft => go(FocusNavigationDirection::Left, VK_LEFT),
+            GamepadButtons::DPadRight => go(FocusNavigationDirection::Right, VK_RIGHT),
+            GamepadButtons::A => native::press(if flyout || !roots::is_on_button(window) { VK_RETURN } else { VK_SPACE }),
+            GamepadButtons::X | GamepadButtons::Menu if !flyout => native::press(VK_APPS),
+            GamepadButtons::B if flyout => native::press(VK_ESCAPE),
+            GamepadButtons::B => tell(Msg::Back),
+            GamepadButtons::Y if !flyout && self.started => tell(Msg::Find),
+            _ => {}
+        }
+    }
+
     // The window
 
     fn ready(&mut self, window: HWND) {
@@ -658,6 +694,12 @@ impl Shell {
             }
             None
         });
+        roots::attach(window, |happened| match happened {
+            Happened::Known => {}
+            Happened::SideBack => tell(Msg::Back),
+            Happened::SideForward => tell(Msg::Forward),
+        });
+        pad::attach(window, |button| tell(Msg::Pad(button.0)));
         self.taskbar = Some(Taskbar::new(window));
         self.show_downloads();
         services().downloads.start();
@@ -862,6 +904,14 @@ impl Shell {
     /// Opens the video in a window of its own, in place of the one that is playing.
     fn play(&mut self, request: PlayerRequest, context: &ComponentContext<Self>) {
         player::remember(&request);
+        let request = if request.stays {
+            match player::swap(request) {
+                Some(request) => request,
+                None => return,
+            }
+        } else {
+            request
+        };
         player::close();
         if player::other::play(&request) {
             return;

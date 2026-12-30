@@ -1,6 +1,5 @@
 // The parts of the Windows App SDK that reactor does not reach: window frames, notifications, focus and HDR.
 // Made by windows-bindgen from the list in winui.txt.
-
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AppNotification(windows_core::IUnknown);
@@ -404,6 +403,36 @@ unsafe impl Sync for Application {}
 unsafe impl windows_core::ComposableInterface for Application {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BitmapSource(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    BitmapSource,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+windows_core::imp::required_hierarchy!(BitmapSource, ImageSource, DependencyObject);
+impl windows_core::RuntimeType for BitmapSource {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IBitmapSource>();
+}
+unsafe impl windows_core::Interface for BitmapSource {
+    type Vtable = <IBitmapSource as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IBitmapSource as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for BitmapSource {
+    type Target = IBitmapSource;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for BitmapSource {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Media.Imaging.BitmapSource";
+}
+unsafe impl Send for BitmapSource {}
+unsafe impl Sync for BitmapSource {}
+unsafe impl windows_core::ComposableInterface for BitmapSource {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Brush(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(Brush, windows_core::IUnknown, windows_core::IInspectable);
 windows_core::imp::required_hierarchy!(Brush, DependencyObject);
@@ -447,6 +476,34 @@ impl windows_core::RuntimeType for Color {
 }
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ContentIslandEnvironment(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    ContentIslandEnvironment,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl windows_core::RuntimeType for ContentIslandEnvironment {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IContentIslandEnvironment>();
+}
+unsafe impl windows_core::Interface for ContentIslandEnvironment {
+    type Vtable = <IContentIslandEnvironment as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IContentIslandEnvironment as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for ContentIslandEnvironment {
+    type Target = IContentIslandEnvironment;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for ContentIslandEnvironment {
+    const NAME: &'static str = "Microsoft.UI.Content.ContentIslandEnvironment";
+}
+unsafe impl Send for ContentIslandEnvironment {}
+unsafe impl Sync for ContentIslandEnvironment {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DependencyObject(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(
     DependencyObject,
@@ -474,51 +531,6 @@ impl windows_core::RuntimeName for DependencyObject {
 unsafe impl Send for DependencyObject {}
 unsafe impl Sync for DependencyObject {}
 unsafe impl windows_core::ComposableInterface for DependencyObject {}
-#[repr(transparent)]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct DisplayAdvancedColorInfo(windows_core::IUnknown);
-windows_core::imp::interface_hierarchy!(
-    DisplayAdvancedColorInfo,
-    windows_core::IUnknown,
-    windows_core::IInspectable
-);
-impl windows_core::RuntimeType for DisplayAdvancedColorInfo {
-    const SIGNATURE: windows_core::imp::ConstBuffer =
-        windows_core::imp::ConstBuffer::for_class::<Self, IDisplayAdvancedColorInfo>();
-}
-unsafe impl windows_core::Interface for DisplayAdvancedColorInfo {
-    type Vtable = <IDisplayAdvancedColorInfo as windows_core::Interface>::Vtable;
-    const IID: windows_core::GUID = <IDisplayAdvancedColorInfo as windows_core::Interface>::IID;
-    const INSPECTABLE: bool = true;
-}
-impl core::ops::Deref for DisplayAdvancedColorInfo {
-    type Target = IDisplayAdvancedColorInfo;
-    fn deref(&self) -> &Self::Target {
-        unsafe { core::mem::transmute(self) }
-    }
-}
-impl windows_core::RuntimeName for DisplayAdvancedColorInfo {
-    const NAME: &'static str = "Microsoft.Graphics.Display.DisplayAdvancedColorInfo";
-}
-unsafe impl Send for DisplayAdvancedColorInfo {}
-unsafe impl Sync for DisplayAdvancedColorInfo {}
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct DisplayAdvancedColorKind(pub i32);
-impl DisplayAdvancedColorKind {
-    pub const HighDynamicRange: Self = Self(2);
-}
-impl windows_core::imp::TypeKind for DisplayAdvancedColorKind {
-    type TypeKind = windows_core::imp::CopyType;
-}
-impl windows_core::RuntimeType for DisplayAdvancedColorKind {
-    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
-        b"enum(Microsoft.Graphics.Display.DisplayAdvancedColorKind;i4)",
-    );
-    const NAME: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
-        b"Microsoft.Graphics.Display.DisplayAdvancedColorKind",
-    );
-}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DisplayArea(windows_core::IUnknown);
@@ -588,59 +600,6 @@ impl windows_core::RuntimeType for DisplayAreaFallback {
     const NAME: windows_core::imp::ConstBuffer =
         windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Windowing.DisplayAreaFallback");
 }
-#[repr(transparent)]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct DisplayInformation(windows_core::IUnknown);
-windows_core::imp::interface_hierarchy!(
-    DisplayInformation,
-    windows_core::IUnknown,
-    windows_core::IInspectable
-);
-impl DisplayInformation {
-    pub fn CreateForWindowId(windowid: WindowId) -> windows_core::Result<Self> {
-        Self::IDisplayInformationStatics(|this| unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).CreateForWindowId)(
-                windows_core::Interface::as_raw(this),
-                windowid,
-                &mut result__,
-            )
-            .and_then(|| windows_core::imp::from_abi(result__))
-        })
-    }
-    fn IDisplayInformationStatics<
-        R,
-        F: FnOnce(&IDisplayInformationStatics) -> windows_core::Result<R>,
-    >(
-        callback: F,
-    ) -> windows_core::Result<R> {
-        static SHARED: windows_core::imp::FactoryCache<
-            DisplayInformation,
-            IDisplayInformationStatics,
-        > = windows_core::imp::FactoryCache::new();
-        SHARED.call(callback)
-    }
-}
-impl windows_core::RuntimeType for DisplayInformation {
-    const SIGNATURE: windows_core::imp::ConstBuffer =
-        windows_core::imp::ConstBuffer::for_class::<Self, IDisplayInformation>();
-}
-unsafe impl windows_core::Interface for DisplayInformation {
-    type Vtable = <IDisplayInformation as windows_core::Interface>::Vtable;
-    const IID: windows_core::GUID = <IDisplayInformation as windows_core::Interface>::IID;
-    const INSPECTABLE: bool = true;
-}
-impl core::ops::Deref for DisplayInformation {
-    type Target = IDisplayInformation;
-    fn deref(&self) -> &Self::Target {
-        unsafe { core::mem::transmute(self) }
-    }
-}
-impl windows_core::RuntimeName for DisplayInformation {
-    const NAME: &'static str = "Microsoft.Graphics.Display.DisplayInformation";
-}
-unsafe impl Send for DisplayInformation {}
-unsafe impl Sync for DisplayInformation {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EventHandler<T>(windows_core::IUnknown, core::marker::PhantomData<T>)
@@ -1982,6 +1941,16 @@ pub struct IApplicationStatics_Vtbl {
     ) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
+    IBitmapSource,
+    IBitmapSource_Vtbl,
+    0x8424269d_9b82_534f_8fea_af5b5ef96bf2
+);
+unsafe impl windows_core::ComposableInterface for IBitmapSource {}
+#[repr(C)]
+pub struct IBitmapSource_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(
     IBrush,
     IBrush_Vtbl,
     0x2de3cb83_1329_5679_88f8_c822bc5442cb
@@ -1992,6 +1961,70 @@ pub struct IBrush_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
 }
 windows_core::imp::define_winrt_interface!(
+    IBuffer,
+    IBuffer_Vtbl,
+    0x905a0fe0_bc53_11df_8c49_001e4fc686da
+);
+windows_core::imp::interface_hierarchy!(
+    IBuffer,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+#[repr(C)]
+pub struct IBuffer_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(
+    IButtonBase,
+    IButtonBase_Vtbl,
+    0x65714269_2473_5327_a652_0ea6bce7f403
+);
+unsafe impl windows_core::ComposableInterface for IButtonBase {}
+impl IButtonBase {
+    pub fn IsPressed(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsPressed)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+}
+#[repr(C)]
+pub struct IButtonBase_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    ClickMode: usize,
+    SetClickMode: usize,
+    IsPointerOver: usize,
+    pub IsPressed:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IContentIslandEnvironment,
+    IContentIslandEnvironment_Vtbl,
+    0xc334236d_da88_566d_811d_74aef2eba978
+);
+impl IContentIslandEnvironment {
+    pub fn AppWindowId(&self) -> windows_core::Result<WindowId> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).AppWindowId)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+}
+#[repr(C)]
+pub struct IContentIslandEnvironment_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub AppWindowId:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut WindowId) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
     IDependencyObject,
     IDependencyObject_Vtbl,
     0xe7beaee7_160e_50f7_8789_d63463f979fa
@@ -2000,61 +2033,6 @@ unsafe impl windows_core::ComposableInterface for IDependencyObject {}
 #[repr(C)]
 pub struct IDependencyObject_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
-}
-windows_core::imp::define_winrt_interface!(
-    IDisplayAdvancedColorInfo,
-    IDisplayAdvancedColorInfo_Vtbl,
-    0xb44f0f47_7065_5175_ba3e_714489c85a3e
-);
-impl IDisplayAdvancedColorInfo {
-    pub fn CurrentAdvancedColorKind(&self) -> windows_core::Result<DisplayAdvancedColorKind> {
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(self).CurrentAdvancedColorKind)(
-                windows_core::Interface::as_raw(self),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn MaxLuminanceInNits(&self) -> windows_core::Result<f64> {
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(self).MaxLuminanceInNits)(
-                windows_core::Interface::as_raw(self),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn SdrWhiteLevelInNits(&self) -> windows_core::Result<f64> {
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(self).SdrWhiteLevelInNits)(
-                windows_core::Interface::as_raw(self),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-}
-#[repr(C)]
-pub struct IDisplayAdvancedColorInfo_Vtbl {
-    pub base__: windows_core::IInspectable_Vtbl,
-    pub CurrentAdvancedColorKind: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut DisplayAdvancedColorKind,
-    ) -> windows_core::HRESULT,
-    RedPrimary: usize,
-    GreenPrimary: usize,
-    BluePrimary: usize,
-    WhitePoint: usize,
-    pub MaxLuminanceInNits:
-        unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
-    MinLuminanceInNits: usize,
-    MaxAverageFullFrameLuminanceInNits: usize,
-    pub SdrWhiteLevelInNits:
-        unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
     IDisplayArea,
@@ -2097,95 +2075,6 @@ pub struct IDisplayAreaStatics_Vtbl {
         *mut core::ffi::c_void,
         WindowId,
         DisplayAreaFallback,
-        *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
-}
-windows_core::imp::define_winrt_interface!(
-    IDisplayInformation,
-    IDisplayInformation_Vtbl,
-    0xf0d58d4f_84ce_5b27_b222_4f8f7dc0aaeb
-);
-impl IDisplayInformation {
-    pub fn GetAdvancedColorInfo(&self) -> windows_core::Result<DisplayAdvancedColorInfo> {
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(self).GetAdvancedColorInfo)(
-                windows_core::Interface::as_raw(self),
-                &mut result__,
-            )
-            .and_then(|| windows_core::imp::from_abi(result__))
-        }
-    }
-    pub fn AdvancedColorInfoChanged<F>(
-        &self,
-        handler: F,
-    ) -> windows_core::Result<windows_core::EventRevoker>
-    where
-        F: Fn(windows_core::Ref<DisplayInformation>, windows_core::Ref<windows_core::IInspectable>)
-            + Send
-            + Sync
-            + 'static,
-    {
-        let handler: TypedEventHandler<DisplayInformation, windows_core::IInspectable> = {
-            let com = windows_core::imp::DelegateBox::<
-                TypedEventHandler<DisplayInformation, windows_core::IInspectable>,
-                F,
-            >::new(
-                &TypedEventHandlerBox::<DisplayInformation, windows_core::IInspectable, F>::VTABLE,
-                handler,
-            );
-            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
-        };
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            let token__ = (windows_core::Interface::vtable(self).AdvancedColorInfoChanged)(
-                windows_core::Interface::as_raw(self),
-                windows_core::Interface::as_raw(&handler),
-                &mut result__,
-            )
-            .map(|| result__)?;
-            Ok(windows_core::EventRevoker::new(
-                self.clone(),
-                token__,
-                windows_core::Interface::vtable(self).RemoveAdvancedColorInfoChanged,
-            ))
-        }
-    }
-}
-#[repr(C)]
-pub struct IDisplayInformation_Vtbl {
-    pub base__: windows_core::IInspectable_Vtbl,
-    DispatcherQueue: usize,
-    IsStereoEnabled: usize,
-    IsStereoEnabledChanged: usize,
-    RemoveIsStereoEnabledChanged: usize,
-    GetColorProfileAsync: usize,
-    GetColorProfile: usize,
-    ColorProfileChanged: usize,
-    RemoveColorProfileChanged: usize,
-    pub GetAdvancedColorInfo: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
-    pub AdvancedColorInfoChanged: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-        *mut i64,
-    ) -> windows_core::HRESULT,
-    pub RemoveAdvancedColorInfoChanged:
-        unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
-}
-windows_core::imp::define_winrt_interface!(
-    IDisplayInformationStatics,
-    IDisplayInformationStatics_Vtbl,
-    0x2de85048_37fa_56c0_ac30_47e2044d7ea8
-);
-#[repr(C)]
-pub struct IDisplayInformationStatics_Vtbl {
-    pub base__: windows_core::IInspectable_Vtbl,
-    pub CreateForWindowId: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        WindowId,
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
 }
@@ -2411,8 +2300,51 @@ windows_core::imp::define_winrt_interface!(
     0xfe08f13d_dc6a_5495_ad44_c2d8d21863b0
 );
 unsafe impl windows_core::ComposableInterface for IFrameworkElement {}
+impl IFrameworkElement {
+    pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Resources)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn SetResources<P0>(&self, value: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<ResourceDictionary>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetResources)(
+                windows_core::Interface::as_raw(self),
+                value.param().abi(),
+            )
+            .ok()
+        }
+    }
+}
 #[repr(C)]
 pub struct IFrameworkElement_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    Triggers: usize,
+    pub Resources: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub SetResources: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IImageSource,
+    IImageSource_Vtbl,
+    0x6c2038f6_d6d5_55e9_9b9e_082f12dbff60
+);
+unsafe impl windows_core::ComposableInterface for IImageSource {}
+#[repr(C)]
+pub struct IImageSource_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
 }
 windows_core::imp::define_winrt_interface!(
@@ -2802,15 +2734,6 @@ pub struct IResourceDictionaryFactory_Vtbl {
     ) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
-    IRoutedEvent,
-    IRoutedEvent_Vtbl,
-    0xb2b432bc_efca_575e_9d2a_703f8b9c380f
-);
-#[repr(C)]
-pub struct IRoutedEvent_Vtbl {
-    pub base__: windows_core::IInspectable_Vtbl,
-}
-windows_core::imp::define_winrt_interface!(
     IRoutedEventArgs,
     IRoutedEventArgs_Vtbl,
     0x0908c407_1c7d_5de3_9c50_d971c62ec8ec
@@ -2837,6 +2760,135 @@ pub struct IRoutedEventArgs_Vtbl {
     ) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
+    IScrollView,
+    IScrollView_Vtbl,
+    0x8c98c86d_378a_5102_a1e3_3352280fa010
+);
+unsafe impl windows_core::ComposableInterface for IScrollView {}
+impl IScrollView {
+    pub fn ContentOrientation(&self) -> windows_core::Result<ScrollingContentOrientation> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).ContentOrientation)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetIgnoredInputKinds(&self, value: ScrollingInputKinds) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIgnoredInputKinds)(
+                windows_core::Interface::as_raw(self),
+                value,
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IScrollView_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    Content: usize,
+    SetContent: usize,
+    CurrentAnchor: usize,
+    ScrollPresenter: usize,
+    ExpressionAnimationSources: usize,
+    HorizontalOffset: usize,
+    VerticalOffset: usize,
+    ZoomFactor: usize,
+    ExtentWidth: usize,
+    ExtentHeight: usize,
+    ViewportWidth: usize,
+    ViewportHeight: usize,
+    ScrollableWidth: usize,
+    ScrollableHeight: usize,
+    State: usize,
+    HorizontalScrollBarVisibility: usize,
+    SetHorizontalScrollBarVisibility: usize,
+    VerticalScrollBarVisibility: usize,
+    SetVerticalScrollBarVisibility: usize,
+    pub ContentOrientation: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut ScrollingContentOrientation,
+    ) -> windows_core::HRESULT,
+    SetContentOrientation: usize,
+    HorizontalScrollChainMode: usize,
+    SetHorizontalScrollChainMode: usize,
+    VerticalScrollChainMode: usize,
+    SetVerticalScrollChainMode: usize,
+    HorizontalScrollRailMode: usize,
+    SetHorizontalScrollRailMode: usize,
+    VerticalScrollRailMode: usize,
+    SetVerticalScrollRailMode: usize,
+    HorizontalScrollMode: usize,
+    SetHorizontalScrollMode: usize,
+    VerticalScrollMode: usize,
+    SetVerticalScrollMode: usize,
+    ComputedHorizontalScrollBarVisibility: usize,
+    ComputedVerticalScrollBarVisibility: usize,
+    ComputedHorizontalScrollMode: usize,
+    ComputedVerticalScrollMode: usize,
+    ZoomChainMode: usize,
+    SetZoomChainMode: usize,
+    ZoomMode: usize,
+    SetZoomMode: usize,
+    IgnoredInputKinds: usize,
+    pub SetIgnoredInputKinds: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        ScrollingInputKinds,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    ISlider,
+    ISlider_Vtbl,
+    0xf7418ecf_7c35_5216_8bf1_d82d47cce5df
+);
+unsafe impl windows_core::ComposableInterface for ISlider {}
+impl ISlider {
+    pub fn StepFrequency(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).StepFrequency)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetIsThumbToolTipEnabled(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsThumbToolTipEnabled)(
+                windows_core::Interface::as_raw(self),
+                value,
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct ISlider_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    IntermediateValue: usize,
+    SetIntermediateValue: usize,
+    pub StepFrequency:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
+    SetStepFrequency: usize,
+    SnapsTo: usize,
+    SetSnapsTo: usize,
+    TickFrequency: usize,
+    SetTickFrequency: usize,
+    TickPlacement: usize,
+    SetTickPlacement: usize,
+    Orientation: usize,
+    SetOrientation: usize,
+    IsDirectionReversed: usize,
+    SetIsDirectionReversed: usize,
+    IsThumbToolTipEnabled: usize,
+    pub SetIsThumbToolTipEnabled:
+        unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
     ISolidColorBrush,
     ISolidColorBrush_Vtbl,
     0xb3865c31_37c8_55c1_8a72_d41c67642e2a
@@ -2860,6 +2912,32 @@ pub struct ISolidColorBrushFactory_Vtbl {
     ) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
+    IToolTip,
+    IToolTip_Vtbl,
+    0x67e93d74_5e93_59a1_91bf_413efbeb904c
+);
+unsafe impl windows_core::ComposableInterface for IToolTip {}
+impl IToolTip {
+    pub fn IsOpen(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsOpen)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+}
+#[repr(C)]
+pub struct IToolTip_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    HorizontalOffset: usize,
+    SetHorizontalOffset: usize,
+    pub IsOpen:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
     IUIElement,
     IUIElement_Vtbl,
     0xc3c01020_320c_5cf6_9d24_d396bbfa4d8b
@@ -2876,24 +2954,45 @@ impl IUIElement {
             .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
-    pub fn AddHandler<P0, P1>(
-        &self,
-        routedevent: P0,
-        handler: P1,
-        handledeventstoo: bool,
-    ) -> windows_core::Result<()>
-    where
-        P0: windows_core::Param<RoutedEvent>,
-        P1: windows_core::Param<windows_core::IInspectable>,
-    {
+    pub fn FocusState(&self) -> windows_core::Result<FocusState> {
         unsafe {
-            (windows_core::Interface::vtable(self).AddHandler)(
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).FocusState)(
                 windows_core::Interface::as_raw(self),
-                routedevent.param().abi(),
-                handler.param().abi(),
-                handledeventstoo,
+                &mut result__,
             )
-            .ok()
+            .map(|| result__)
+        }
+    }
+    pub fn PointerPressed<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(
+                windows_core::Ref<windows_core::IInspectable>,
+                windows_core::Ref<PointerRoutedEventArgs>,
+            ) + Send
+            + Sync
+            + 'static,
+    {
+        let handler: PointerEventHandler = {
+            let com = windows_core::imp::DelegateBox::<PointerEventHandler, F>::new(
+                &PointerEventHandlerBox::<F>::VTABLE,
+                handler,
+            );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).PointerPressed)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemovePointerPressed,
+            ))
         }
     }
 }
@@ -3012,7 +3111,8 @@ pub struct IUIElement_Vtbl {
     SetShadow: usize,
     RasterizationScale: usize,
     SetRasterizationScale: usize,
-    FocusState: usize,
+    pub FocusState:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut FocusState) -> windows_core::HRESULT,
     UseSystemFocusVisuals: usize,
     SetUseSystemFocusVisuals: usize,
     XYFocusLeft: usize,
@@ -3049,75 +3149,13 @@ pub struct IUIElement_Vtbl {
     RemoveDragOver: usize,
     Drop: usize,
     RemoveDrop: usize,
-    PointerPressed: usize,
-    RemovePointerPressed: usize,
-    PointerMoved: usize,
-    RemovePointerMoved: usize,
-    PointerReleased: usize,
-    RemovePointerReleased: usize,
-    PointerEntered: usize,
-    RemovePointerEntered: usize,
-    PointerExited: usize,
-    RemovePointerExited: usize,
-    PointerCaptureLost: usize,
-    RemovePointerCaptureLost: usize,
-    PointerCanceled: usize,
-    RemovePointerCanceled: usize,
-    PointerWheelChanged: usize,
-    RemovePointerWheelChanged: usize,
-    Tapped: usize,
-    RemoveTapped: usize,
-    DoubleTapped: usize,
-    RemoveDoubleTapped: usize,
-    Holding: usize,
-    RemoveHolding: usize,
-    ContextRequested: usize,
-    RemoveContextRequested: usize,
-    ContextCanceled: usize,
-    RemoveContextCanceled: usize,
-    RightTapped: usize,
-    RemoveRightTapped: usize,
-    ManipulationStarting: usize,
-    RemoveManipulationStarting: usize,
-    ManipulationInertiaStarting: usize,
-    RemoveManipulationInertiaStarting: usize,
-    ManipulationStarted: usize,
-    RemoveManipulationStarted: usize,
-    ManipulationDelta: usize,
-    RemoveManipulationDelta: usize,
-    ManipulationCompleted: usize,
-    RemoveManipulationCompleted: usize,
-    AccessKeyDisplayRequested: usize,
-    RemoveAccessKeyDisplayRequested: usize,
-    AccessKeyDisplayDismissed: usize,
-    RemoveAccessKeyDisplayDismissed: usize,
-    AccessKeyInvoked: usize,
-    RemoveAccessKeyInvoked: usize,
-    ProcessKeyboardAccelerators: usize,
-    RemoveProcessKeyboardAccelerators: usize,
-    GettingFocus: usize,
-    RemoveGettingFocus: usize,
-    LosingFocus: usize,
-    RemoveLosingFocus: usize,
-    NoFocusCandidateFound: usize,
-    RemoveNoFocusCandidateFound: usize,
-    PreviewKeyDown: usize,
-    RemovePreviewKeyDown: usize,
-    PreviewKeyUp: usize,
-    RemovePreviewKeyUp: usize,
-    BringIntoViewRequested: usize,
-    RemoveBringIntoViewRequested: usize,
-    Measure: usize,
-    Arrange: usize,
-    CapturePointer: usize,
-    ReleasePointerCapture: usize,
-    ReleasePointerCaptures: usize,
-    pub AddHandler: unsafe extern "system" fn(
+    pub PointerPressed: unsafe extern "system" fn(
         *mut core::ffi::c_void,
         *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-        bool,
+        *mut i64,
     ) -> windows_core::HRESULT,
+    pub RemovePointerPressed:
+        unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
     IUIElementProtected,
@@ -3149,26 +3187,6 @@ pub struct IUIElementProtected_Vtbl {
     ) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
-    IUIElementStatics,
-    IUIElementStatics_Vtbl,
-    0xd2921d87_3584_5e22_8a3a_c2c78dab4f6e
-);
-#[repr(C)]
-pub struct IUIElementStatics_Vtbl {
-    pub base__: windows_core::IInspectable_Vtbl,
-    KeyDownEvent: usize,
-    KeyUpEvent: usize,
-    PointerEnteredEvent: usize,
-    pub PointerPressedEvent: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
-    pub PointerMovedEvent: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
-}
-windows_core::imp::define_winrt_interface!(
     IVisualTreeHelper,
     IVisualTreeHelper_Vtbl,
     0x5f69ac1e_6504_5e3f_a11c_87684c1db814
@@ -3189,8 +3207,17 @@ pub struct IVisualTreeHelperStatics_Vtbl {
     FindElementsInHostCoordinatesRect: usize,
     FindAllElementsInHostCoordinatesPoint: usize,
     FindAllElementsInHostCoordinatesRect: usize,
-    GetChild: usize,
-    GetChildrenCount: usize,
+    pub GetChild: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        i32,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub GetChildrenCount: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut i32,
+    ) -> windows_core::HRESULT,
     pub GetParent: unsafe extern "system" fn(
         *mut core::ffi::c_void,
         *mut core::ffi::c_void,
@@ -3201,6 +3228,55 @@ pub struct IVisualTreeHelperStatics_Vtbl {
     pub GetOpenPopupsForXamlRoot: unsafe extern "system" fn(
         *mut core::ffi::c_void,
         *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IWriteableBitmap,
+    IWriteableBitmap_Vtbl,
+    0x78c824a9_0e43_5f1e_93bc_d046cca82b7e
+);
+impl IWriteableBitmap {
+    pub fn PixelBuffer(&self) -> windows_core::Result<IBuffer> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).PixelBuffer)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn Invalidate(&self) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).Invalidate)(windows_core::Interface::as_raw(
+                self,
+            ))
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IWriteableBitmap_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub PixelBuffer: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub Invalidate: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IWriteableBitmapFactory,
+    IWriteableBitmapFactory_Vtbl,
+    0x26e861d9_b080_512b_96c4_80050e7e08d1
+);
+#[repr(C)]
+pub struct IWriteableBitmapFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstanceWithDimensions: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        i32,
+        i32,
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
 }
@@ -3229,6 +3305,61 @@ pub struct IXamlRoot_Vtbl {
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
 }
+windows_core::imp::define_winrt_interface!(
+    IXamlRoot2,
+    IXamlRoot2_Vtbl,
+    0xbdee0f42_71cb_50c5_829b_4614d98c5794
+);
+impl IXamlRoot2 {
+    pub fn ContentIslandEnvironment(&self) -> windows_core::Result<ContentIslandEnvironment> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).ContentIslandEnvironment)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IXamlRoot2_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub ContentIslandEnvironment: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ImageSource(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    ImageSource,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+windows_core::imp::required_hierarchy!(ImageSource, DependencyObject);
+impl windows_core::RuntimeType for ImageSource {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IImageSource>();
+}
+unsafe impl windows_core::Interface for ImageSource {
+    type Vtable = <IImageSource as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IImageSource as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for ImageSource {
+    type Target = IImageSource;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for ImageSource {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Media.ImageSource";
+}
+unsafe impl Send for ImageSource {}
+unsafe impl Sync for ImageSource {}
+unsafe impl windows_core::ComposableInterface for ImageSource {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct InputCursor(windows_core::IUnknown);
@@ -3368,6 +3499,7 @@ unsafe impl Sync for InputSystemCursor {}
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct InputSystemCursorShape(pub i32);
 impl InputSystemCursorShape {
+    pub const Arrow: Self = Self(0);
     pub const Hand: Self = Self(3);
 }
 impl windows_core::imp::TypeKind for InputSystemCursorShape {
@@ -3491,24 +3623,6 @@ windows_core::imp::define_interface!(
 impl windows_core::RuntimeType for PointerEventHandler {
     const SIGNATURE: windows_core::imp::ConstBuffer =
         windows_core::imp::ConstBuffer::for_interface::<Self>();
-}
-impl PointerEventHandler {
-    pub fn new<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<PointerRoutedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    >(
-        invoke: F,
-    ) -> Self {
-        let com = windows_core::imp::DelegateBox::<Self, F>::new(
-            &PointerEventHandlerBox::<F>::VTABLE,
-            invoke,
-        );
-        unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
-    }
 }
 #[repr(C)]
 pub struct PointerEventHandler_Vtbl {
@@ -3777,34 +3891,6 @@ unsafe impl Sync for ResourceDictionary {}
 unsafe impl windows_core::ComposableInterface for ResourceDictionary {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct RoutedEvent(windows_core::IUnknown);
-windows_core::imp::interface_hierarchy!(
-    RoutedEvent,
-    windows_core::IUnknown,
-    windows_core::IInspectable
-);
-impl windows_core::RuntimeType for RoutedEvent {
-    const SIGNATURE: windows_core::imp::ConstBuffer =
-        windows_core::imp::ConstBuffer::for_class::<Self, IRoutedEvent>();
-}
-unsafe impl windows_core::Interface for RoutedEvent {
-    type Vtable = <IRoutedEvent as windows_core::Interface>::Vtable;
-    const IID: windows_core::GUID = <IRoutedEvent as windows_core::Interface>::IID;
-    const INSPECTABLE: bool = true;
-}
-impl core::ops::Deref for RoutedEvent {
-    type Target = IRoutedEvent;
-    fn deref(&self) -> &Self::Target {
-        unsafe { core::mem::transmute(self) }
-    }
-}
-impl windows_core::RuntimeName for RoutedEvent {
-    const NAME: &'static str = "Microsoft.UI.Xaml.RoutedEvent";
-}
-unsafe impl Send for RoutedEvent {}
-unsafe impl Sync for RoutedEvent {}
-#[repr(transparent)]
-#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RoutedEventArgs(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(
     RoutedEventArgs,
@@ -3832,6 +3918,73 @@ impl windows_core::RuntimeName for RoutedEventArgs {
 unsafe impl Send for RoutedEventArgs {}
 unsafe impl Sync for RoutedEventArgs {}
 unsafe impl windows_core::ComposableInterface for RoutedEventArgs {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ScrollingContentOrientation(pub i32);
+impl ScrollingContentOrientation {
+    pub const Horizontal: Self = Self(1);
+}
+impl windows_core::imp::TypeKind for ScrollingContentOrientation {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for ScrollingContentOrientation {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
+        b"enum(Microsoft.UI.Xaml.Controls.ScrollingContentOrientation;i4)",
+    );
+    const NAME: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
+        b"Microsoft.UI.Xaml.Controls.ScrollingContentOrientation",
+    );
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ScrollingInputKinds(pub u32);
+impl ScrollingInputKinds {
+    pub const MouseWheel: Self = Self(4);
+}
+impl windows_core::imp::TypeKind for ScrollingInputKinds {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for ScrollingInputKinds {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
+        b"enum(Microsoft.UI.Xaml.Controls.ScrollingInputKinds;u4)",
+    );
+    const NAME: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
+        b"Microsoft.UI.Xaml.Controls.ScrollingInputKinds",
+    );
+}
+impl ScrollingInputKinds {
+    pub const fn contains(&self, other: Self) -> bool {
+        self.0 & other.0 == other.0
+    }
+}
+impl core::ops::BitOr for ScrollingInputKinds {
+    type Output = Self;
+    fn bitor(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+}
+impl core::ops::BitAnd for ScrollingInputKinds {
+    type Output = Self;
+    fn bitand(self, other: Self) -> Self {
+        Self(self.0 & other.0)
+    }
+}
+impl core::ops::BitOrAssign for ScrollingInputKinds {
+    fn bitor_assign(&mut self, other: Self) {
+        self.0.bitor_assign(other.0);
+    }
+}
+impl core::ops::BitAndAssign for ScrollingInputKinds {
+    fn bitand_assign(&mut self, other: Self) {
+        self.0.bitand_assign(other.0);
+    }
+}
+impl core::ops::Not for ScrollingInputKinds {
+    type Output = Self;
+    fn not(self) -> Self {
+        Self(self.0.not())
+    }
+}
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct SizeInt32 {
@@ -4002,35 +4155,6 @@ windows_core::imp::interface_hierarchy!(
     windows_core::IInspectable
 );
 windows_core::imp::required_hierarchy!(UIElement, DependencyObject);
-impl UIElement {
-    pub fn PointerPressedEvent() -> windows_core::Result<RoutedEvent> {
-        Self::IUIElementStatics(|this| unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).PointerPressedEvent)(
-                windows_core::Interface::as_raw(this),
-                &mut result__,
-            )
-            .and_then(|| windows_core::imp::from_abi(result__))
-        })
-    }
-    pub fn PointerMovedEvent() -> windows_core::Result<RoutedEvent> {
-        Self::IUIElementStatics(|this| unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).PointerMovedEvent)(
-                windows_core::Interface::as_raw(this),
-                &mut result__,
-            )
-            .and_then(|| windows_core::imp::from_abi(result__))
-        })
-    }
-    fn IUIElementStatics<R, F: FnOnce(&IUIElementStatics) -> windows_core::Result<R>>(
-        callback: F,
-    ) -> windows_core::Result<R> {
-        static SHARED: windows_core::imp::FactoryCache<UIElement, IUIElementStatics> =
-            windows_core::imp::FactoryCache::new();
-        SHARED.call(callback)
-    }
-}
 impl windows_core::RuntimeType for UIElement {
     const SIGNATURE: windows_core::imp::ConstBuffer =
         windows_core::imp::ConstBuffer::for_class::<Self, IUIElement>();
@@ -4061,6 +4185,35 @@ windows_core::imp::interface_hierarchy!(
     windows_core::IInspectable
 );
 impl VisualTreeHelper {
+    pub fn GetChild<P0>(reference: P0, childindex: i32) -> windows_core::Result<DependencyObject>
+    where
+        P0: windows_core::Param<DependencyObject>,
+    {
+        Self::IVisualTreeHelperStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).GetChild)(
+                windows_core::Interface::as_raw(this),
+                reference.param().abi(),
+                childindex,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    pub fn GetChildrenCount<P0>(reference: P0) -> windows_core::Result<i32>
+    where
+        P0: windows_core::Param<DependencyObject>,
+    {
+        Self::IVisualTreeHelperStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).GetChildrenCount)(
+                windows_core::Interface::as_raw(this),
+                reference.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        })
+    }
     pub fn GetParent<P0>(reference: P0) -> windows_core::Result<DependencyObject>
     where
         P0: windows_core::Param<DependencyObject>,
@@ -4136,6 +4289,67 @@ impl windows_core::RuntimeType for WindowId {
     const NAME: windows_core::imp::ConstBuffer =
         windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.WindowId");
 }
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WriteableBitmap(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    WriteableBitmap,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+windows_core::imp::required_hierarchy!(
+    WriteableBitmap,
+    BitmapSource,
+    ImageSource,
+    DependencyObject
+);
+impl WriteableBitmap {
+    pub fn CreateInstanceWithDimensions(
+        pixelwidth: i32,
+        pixelheight: i32,
+    ) -> windows_core::Result<Self> {
+        Self::IWriteableBitmapFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstanceWithDimensions)(
+                windows_core::Interface::as_raw(this),
+                pixelwidth,
+                pixelheight,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IWriteableBitmapFactory<
+        R,
+        F: FnOnce(&IWriteableBitmapFactory) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<WriteableBitmap, IWriteableBitmapFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for WriteableBitmap {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IWriteableBitmap>();
+}
+unsafe impl windows_core::Interface for WriteableBitmap {
+    type Vtable = <IWriteableBitmap as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IWriteableBitmap as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for WriteableBitmap {
+    type Target = IWriteableBitmap;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for WriteableBitmap {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Media.Imaging.WriteableBitmap";
+}
+unsafe impl Send for WriteableBitmap {}
+unsafe impl Sync for WriteableBitmap {}
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct XYFocusNavigationStrategyOverride(pub i32);

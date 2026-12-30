@@ -1,17 +1,29 @@
 //! Playing videos, in a window of their own.
 
+pub mod engine;
+mod frame;
 pub mod hdr;
+mod layout;
+mod media;
 pub mod mpv;
 pub mod other;
+mod rate;
+mod view;
+pub mod vlc;
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 use fernlight_core::models::{Episode, StreamSource};
-use fernlight_core::progress::PlaybackTarget;
+use fernlight_core::progress::{PlaybackTarget, rules};
 use fernlight_core::youtube::YouTubeVideo;
-use windows_reactor::ComponentContext;
+use windows_reactor::{ComponentCompletion, ComponentContext, LocalSender, WindowPolicy, WindowTheme};
 
+use self::frame::Frame;
+use self::view::{PlayerMsg, PlayerView};
+use crate::native;
 use crate::services::{now, services, settings};
 use crate::shell::{Msg, Shell, tell};
 
@@ -73,7 +85,137 @@ pub fn switch(video: &YouTubeVideo) {
     tell(Msg::Play(PlayerRequest { stays: true, ..PlayerRequest::youtube(video.clone()) }));
 }
 
-pub fn open(_request: PlayerRequest, _context: &ComponentContext<Shell>) {}
-pub fn close() {}
-pub fn close_if(_test: impl Fn(&PlayerRequest) -> bool) {}
-pub fn dock() {}
+/// How far a video is, and whether anyone should hear of it.
+pub struct Place {
+    target: PlaybackTarget,
+    pub position: Cell<i64>,
+    pub duration: Cell<i64>,
+    /// The first picture has been shown.
+    pub started: Cell<bool>,
+    /// Nothing is left to play.
+    pub over: Cell<bool>,
+    /// It will not be there again.
+    pub live: Cell<bool>,
+    left: Cell<bool>,
+}
+
+impl Place {
+    fn new(target: PlaybackTarget) -> Self {
+        Self {
+            target,
+            position: Cell::default(),
+            duration: Cell::default(),
+            started: Cell::default(),
+            over: Cell::default(),
+            live: Cell::default(),
+            left: Cell::default(),
+        }
+    }
+
+    pub fn save(&self, ended: bool) {
+        if !self.live.get() && !self.left.get() {
+            services().progress.record(&self.target, self.position.get(), self.duration.get(), ended, now());
+        }
+    }
+
+    /// Tells Trakt, if the user has connected it. Short clips such as notices from an add-on do not count.
+    pub fn report(&self, action: &'static str, ended: bool) {
+        let (position, duration) = (self.position.get(), self.duration.get());
+        if duration > 0 && !rules::should_store(position, duration, true) {
+            return;
+        }
+        let percent = if ended {
+            100.0
+        } else if duration > 0 {
+            100.0 * position as f64 / duration as f64
+        } else {
+            0.0
+        };
+        services().trakt.report(action, &self.target, percent);
+    }
+
+    /// The user goes elsewhere. Calling it again does nothing.
+    pub fn leave(&self) {
+        if self.left.get() {
+            return;
+        }
+        if !self.over.get() {
+            self.save(false);
+            if self.started.get() {
+                self.report("stop", false);
+            }
+        }
+        self.left.set(true);
+        services().sync.send_soon();
+        native::set_playing(false);
+    }
+}
+
+/// The window that is open.
+struct Open {
+    request: PlayerRequest,
+    place: Rc<Place>,
+    frame: Option<Rc<Frame>>,
+    sender: LocalSender<PlayerMsg>,
+}
+
+thread_local! {
+    static OPEN: RefCell<Option<Open>> = const { RefCell::new(None) };
+}
+
+static VOICE: Mutex<Option<ComponentCompletion<PlayerMsg>>> = Mutex::new(None);
+
+/// Says something in the player, from any thread.
+pub fn say(text: String) {
+    let voice = VOICE.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if let Some(voice) = voice {
+        voice.complete(PlayerMsg::Say(text));
+    }
+}
+
+pub fn open(request: PlayerRequest, context: &ComponentContext<Shell>) {
+    let title = format!("{} - Fernlight", request.target.item.name);
+    context.open_window_with_policy::<PlayerView>(request, WindowPolicy::new().title(title).theme(WindowTheme::Dark));
+}
+
+/// Plays another video in the window that is open. Gives the request back if there is none.
+pub fn swap(request: PlayerRequest) -> Option<PlayerRequest> {
+    OPEN.with_borrow(|open| match open {
+        Some(open) => {
+            open.sender.send(PlayerMsg::Swap(Box::new(request)));
+            None
+        }
+        None => Some(request),
+    })
+}
+
+/// Closes the player. The place in the video is saved before this returns.
+pub fn close() {
+    if let Some(open) = OPEN.take() {
+        open.place.leave();
+        open.sender.send(PlayerMsg::Close);
+    }
+}
+
+pub fn close_if(test: impl Fn(&PlayerRequest) -> bool) {
+    if OPEN.with_borrow(|open| open.as_ref().is_some_and(|o| test(&o.request))) {
+        close();
+    }
+}
+
+/// Keeps the mini player in its corner.
+pub fn dock() {
+    let frame = OPEN.with_borrow(|open| open.as_ref().and_then(|o| o.frame.clone()));
+    if let Some(frame) = frame {
+        frame.dock();
+    }
+}
+
+/// A window has closed by itself.
+fn forget(place: &Rc<Place>) {
+    OPEN.with_borrow_mut(|open| {
+        if open.as_ref().is_some_and(|o| Rc::ptr_eq(&o.place, place)) {
+            *open = None;
+        }
+    });
+}

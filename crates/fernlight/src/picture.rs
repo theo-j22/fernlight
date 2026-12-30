@@ -193,7 +193,7 @@ pub fn prepare(bytes: &[u8], width: u32, fade: Fade) -> windows_core::Result<Arc
 }
 
 /// A file without any compression.
-fn bitmap(pixels: &[u8], w: u32, h: u32) -> Arc<[u8]> {
+pub fn bitmap(pixels: &[u8], w: u32, h: u32) -> Arc<[u8]> {
     const HEAD: usize = 54;
     let mut file = Vec::with_capacity(HEAD + pixels.len());
     file.extend_from_slice(b"BM");

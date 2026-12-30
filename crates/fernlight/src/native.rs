@@ -621,3 +621,9 @@ mod tests {
         assert_eq!((read["do"].as_str(), read["name"].as_str()), ("episode", "A; B = C & <D>"));
     }
 }
+
+/// How much larger than usual things are on the main screen.
+pub fn scale() -> f64 {
+    // SAFETY: this only asks.
+    f64::from(unsafe { windows::Win32::UI::HiDpi::GetDpiForSystem() }.max(96)) / 96.0
+}

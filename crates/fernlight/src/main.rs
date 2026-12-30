@@ -1,16 +1,21 @@
 #![windows_subsystem = "windows"]
 //! Fernlight, a native Windows app for films, series and YouTube.
 
+// Whether somebody still listens to a message or an element is still there makes no difference to who sends it.
+#![allow(unused_must_use)]
+
 mod accent;
 mod actions;
 mod cards;
 mod dialogs;
 mod native;
 mod pages;
+mod pad;
 mod paged;
 mod picture;
 mod player;
 mod preview;
+mod roots;
 mod services;
 mod shell;
 mod slideshow;
@@ -57,6 +62,7 @@ impl Application for Fernlight {
         if let Err(error) = accent::apply(&settings().accent) {
             log(error);
         }
+        roots::start();
         context.show_window("main");
         Self { tray: false }
     }
