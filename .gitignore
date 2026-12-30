@@ -10,3 +10,4 @@ installer/mpv/work/
 installer/mpv/out/
 installer/mpv/sources/
 *.dll
+target/
